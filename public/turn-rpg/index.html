@@ -40,83 +40,123 @@
     <!-- LOBBY SCREEN -->
     <section id="screen-lobby" class="screen hidden">
       <div class="lobby-wrap">
-        <h1 class="main-title">JPG<span class="title-sub">JUST RPG</span></h1>
+        <!-- Top Command Header -->
+        <header class="lobby-topbar">
+          <div class="lobby-brand">
+            <span class="brand-logo">JPG</span>
+            <span class="brand-sub">JUST RPG</span>
+          </div>
+          <div class="lobby-top-actions">
+            <div class="t-wallet-pill">💰 보유 <strong id="lobby-t">1</strong> T</div>
+            <button id="btn-sound-toggle" class="top-icon-btn">🔊 효과음 켜짐</button>
+            <button id="btn-logout" class="top-icon-btn">로그아웃</button>
+          </div>
+        </header>
 
-        <!-- Profile & Current Deck Card -->
-        <div class="panel-card profile-card">
-          <div id="lobby-nick" class="profile-nick">짭시온</div>
-          <div class="profile-t">보유 T: <strong id="lobby-t">1</strong> T</div>
-          <div class="profile-deck" id="lobby-deck-preview">
+        <!-- Commander Profile & Active Squad Showcase -->
+        <div class="panel-card lobby-hero-card">
+          <div class="lobby-hero-head">
+            <div class="lobby-hero-id">
+              <div class="avatar-badge">⚔️</div>
+              <div>
+                <div id="lobby-nick" class="profile-nick">짭시온</div>
+                <div id="lobby-save-status" class="save-status-line">💾 저장 대기 중</div>
+              </div>
+            </div>
+            <div id="lobby-stats-row" class="lobby-stats-row"></div>
+          </div>
+
+          <div class="squad-section-label">출격 편성 (내 덱)</div>
+          <div class="lobby-squad-grid" id="lobby-deck-preview">
             내 덱: 로딩 중...
           </div>
-          <div id="lobby-save-status" class="save-status-line">💾 저장 대기 중</div>
         </div>
 
-        <!-- Primary 2-Col Buttons -->
-        <div class="grid-2">
-          <button id="btn-go-deck" class="big-menu-btn">
-            <span class="menu-ico">🃏</span>
-            <span>DECK</span>
-          </button>
-          <button id="btn-go-fight" class="big-menu-btn">
-            <span class="menu-ico">⚔️</span>
-            <span>FIGHT</span>
-          </button>
-        </div>
+        <!-- Main 2-Column Command Hub -->
+        <div class="lobby-columns">
+          <!-- Left: Battle & Modes -->
+          <div class="lobby-col">
+            <div class="lobby-col-title">⚔️ 전투 및 관리</div>
 
-        <!-- BOSS Button -->
-        <button id="btn-go-boss" class="boss-menu-btn">
-          <span class="menu-ico">😈</span>
-          <span>BOSS</span>
-        </button>
+            <div class="grid-2">
+              <button id="btn-go-fight" class="hub-primary-btn">
+                <span class="hub-ico">⚔️</span>
+                <span class="hub-text">
+                  <strong>FIGHT</strong>
+                  <small>봇 · 스토리 · PvP</small>
+                </span>
+              </button>
+              <button id="btn-go-deck" class="hub-primary-btn">
+                <span class="hub-ico">🃏</span>
+                <span class="hub-text">
+                  <strong>DECK</strong>
+                  <small>편성 &amp; 보유 도감</small>
+                </span>
+              </button>
+            </div>
 
-        <!-- Quest Button -->
-        <button id="btn-go-quest" class="mid-menu-btn">
-          <span>📜</span>
-          <span>퀘스트</span>
-          <span id="quest-badge" class="badge-dot hidden">!</span>
-        </button>
+            <button id="btn-go-boss" class="hub-boss-btn">
+              <span class="hub-ico">😈</span>
+              <span class="hub-text">
+                <strong>BOSS 토벌</strong>
+                <small>대보스 격파 · 특별보상 영웅 획득</small>
+              </span>
+              <span class="hub-arrow">▶</span>
+            </button>
 
-        <!-- Trade & Record -->
-        <div class="grid-2">
-          <button id="btn-go-trade" class="small-menu-btn">🤝 유닛 거래</button>
-          <button id="btn-go-record" class="small-menu-btn">⚔️ 상대별 전적</button>
-        </div>
-
-        <!-- Friend Share Link Button -->
-        <button id="btn-go-share" class="mid-menu-btn share-menu-btn">
-          <span>🔗</span>
-          <span>친구 초대 링크 만들기</span>
-        </button>
-
-        <!-- Standard Gacha Box -->
-        <div class="gacha-box gray-box">
-          <div class="gacha-title">🎁 캐릭터 뽑기</div>
-          <div class="gacha-desc">
-            1 T 소모 · 중복이면 0.5 T 돌려받음 · 전설 등급 약 1% 극악 확률<br />
-            <span class="muted-line">🎃 할로윈 · 🎄 크리스마스 종료 — 이미 가진 캐릭터는 계속 쓸 수 있어요</span>
+            <div class="hub-util-grid">
+              <button id="btn-go-quest" class="hub-util-btn">
+                <span class="util-ico">📜</span>
+                <span>퀘스트</span>
+                <span id="quest-badge" class="badge-dot hidden">!</span>
+              </button>
+              <button id="btn-go-trade" class="hub-util-btn">
+                <span class="util-ico">🤝</span>
+                <span>유닛 거래</span>
+              </button>
+              <button id="btn-go-record" class="hub-util-btn">
+                <span class="util-ico">📊</span>
+                <span>상대별 전적</span>
+              </button>
+              <button id="btn-go-share" class="hub-util-btn">
+                <span class="util-ico">🔗</span>
+                <span>친구 초대 링크</span>
+              </button>
+            </div>
           </div>
-          <button id="btn-toggle-rates" class="rates-toggle">▶ 확률 보기</button>
-          <div id="rates-drawer" class="rates-drawer hidden"></div>
-          <button id="btn-pull-standard" class="btn-gray full-btn">뽑기 (1 T)</button>
-        </div>
 
-        <!-- Supreme Event Gacha Box -->
-        <div class="gacha-box gray-box">
-          <div class="gacha-title">⚡ 최강 이벤트 뽑기</div>
-          <div class="gacha-desc">
-            5 T 소모 · 중복이면 0.5 T 돌려받음 · 전용 [필드 마법] 3턴 유지<br />
-            <span class="xmas-line">🌺 검제 카구야 1.5% · 🔮 성현 셀레네 4.5% · 🔱 패왕 아레스 9% · 그 외 전설/영웅/희귀 85%</span>
+          <!-- Right: Summon Sanctuary -->
+          <div class="lobby-col">
+            <div class="lobby-col-title">✨ 영웅 소환</div>
+
+            <div class="gacha-box gray-box">
+              <div class="gacha-head-row">
+                <div class="gacha-title">🎁 캐릭터 뽑기</div>
+                <span class="gacha-cost-tag">1 T</span>
+              </div>
+              <div class="gacha-desc">
+                중복 0.5 T 환급 · 전설 등급 약 1% 극악 확률<br />
+                <span class="muted-line">🎃 할로윈 · 🎄 크리스마스 종료 (보유 유닛 유지)</span>
+              </div>
+              <button id="btn-toggle-rates" class="rates-toggle">▶ 확률 보기</button>
+              <div id="rates-drawer" class="rates-drawer hidden"></div>
+              <button id="btn-pull-standard" class="btn-gray full-btn">뽑기 (1 T)</button>
+            </div>
+
+            <div class="gacha-box gray-box">
+              <div class="gacha-head-row">
+                <div class="gacha-title">⚡ 최강 이벤트 뽑기</div>
+                <span class="gacha-cost-tag">5 T</span>
+              </div>
+              <div class="gacha-desc">
+                중복 0.5 T 환급 · 전용 [필드 마법] 3턴 유지<br />
+                <span class="xmas-line">🌺 카구야 1.5% · 🔮 셀레네 4.5% · 🔱 아레스 9% · 외 85%</span>
+              </div>
+              <button id="btn-toggle-supreme-rates" class="rates-toggle">▶ 최강 뽑기 확률 보기</button>
+              <div id="supreme-rates-drawer" class="rates-drawer hidden"></div>
+              <button id="btn-pull-supreme" class="btn-gray full-btn">최강 뽑기 (5 T)</button>
+            </div>
           </div>
-          <button id="btn-toggle-supreme-rates" class="rates-toggle">▶ 최강 뽑기 확률 보기</button>
-          <div id="supreme-rates-drawer" class="rates-drawer hidden"></div>
-          <button id="btn-pull-supreme" class="btn-gray full-btn">최강 뽑기 (5 T)</button>
-        </div>
-
-        <div class="lobby-footer">
-          <button id="btn-sound-toggle" class="link-btn">🔊 효과음 켜짐</button>
-          <span>·</span>
-          <button id="btn-logout" class="link-btn">로그아웃</button>
         </div>
       </div>
     </section>

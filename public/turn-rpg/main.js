@@ -271,12 +271,49 @@
   function renderLobby() {
     $('lobby-nick').textContent = state.nick;
     $('lobby-t').textContent = state.save.tCurrency;
-    const deckNames = state.save.deck
-      .map((id) => Data.CHAR_MAP[id])
-      .filter(Boolean)
-      .map((c) => `${c.emoji} ${c.name}`)
-      .join(' + ');
-    $('lobby-deck-preview').textContent = `내 덱: ${deckNames || '덱을 구성해주세요'}`;
+    const deckUnits = state.save.deck.map((id) => Data.CHAR_MAP[id]).filter(Boolean);
+    const previewEl = $('lobby-deck-preview');
+    if (deckUnits.length === 0) {
+      previewEl.innerHTML = `<div class="list-sub">덱을 구성해주세요</div>`;
+    } else {
+      previewEl.innerHTML = Engine.SLOT_LABELS.map((slot, idx) => {
+        const u = deckUnits[idx];
+        if (!u) {
+          return `<div class="lobby-unit-chip empty">
+            <span class="chip-slot">${slot}</span>
+            <span class="chip-empty">+ 비어 있음</span>
+          </div>`;
+        }
+        const r = Data.RARITY_INFO[u.rarity] || Data.RARITY_INFO.common;
+        return `<div class="lobby-unit-chip rarity-${u.rarity || 'common'}">
+          <div class="chip-top">
+            <span class="chip-slot">${idx === 0 ? '선발' : `${idx + 1}번`}</span>
+            <span class="chip-rarity" style="color:${r.color};">${r.label}</span>
+          </div>
+          <div class="chip-emoji">${u.emoji}</div>
+          <div class="chip-name">${u.name}</div>
+          <div class="chip-stats">HP ${u.hp} · ATK ${u.atk}</div>
+        </div>`;
+      }).join('');
+      previewEl.querySelectorAll('.lobby-unit-chip').forEach((chip) => {
+        chip.addEventListener('click', () => $('btn-go-deck').click());
+      });
+    }
+
+    const statsEl = $('lobby-stats-row');
+    if (statsEl) {
+      const rec = state.save.record || {};
+      const wins = rec.wins || 0;
+      const matches = rec.matches || 0;
+      const ownedCount = Object.keys(state.save.owned || {}).filter((k) => state.save.owned[k] > 0).length;
+      const storyCleared = Data.STORY_STAGES.filter((s) => rec.storyCleared?.[s.id]).length;
+      statsEl.innerHTML = `
+        <span class="stat-pill">🏆 승 ${wins}/${matches}</span>
+        <span class="stat-pill">📖 스토리 ${storyCleared}/${Data.STORY_STAGES.length}</span>
+        <span class="stat-pill">🃏 도감 ${ownedCount}/${Data.CHARACTERS.length}</span>
+      `;
+    }
+
     updateSaveStatus(state.saveStatusText);
 
     const qCount = getClaimableQuestCount();
