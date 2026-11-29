@@ -28,7 +28,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (urlPathRaw === '/' || urlPathRaw === '/turn-rpg') {
+  if (urlPathRaw === '/' || urlPathRaw === '/turn-rpg' || urlPathRaw === '/jpg' || urlPathRaw === '/jpg/') {
     const qs = (req.url || '').includes('?') ? '?' + req.url.split('?').slice(1).join('?') : '';
     res.writeHead(302, { Location: `/turn-rpg/${qs}` });
     res.end();
@@ -227,7 +227,7 @@ server.on('upgrade', (req, socket) => {
 
 if (require.main === module) {
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`턴제RPG 서버 실행 중: http://localhost:${PORT}/turn-rpg/`);
+    console.log(`JPG (JUST RPG) 서버 실행 중: http://localhost:${PORT}/turn-rpg/`);
   });
 }
 
