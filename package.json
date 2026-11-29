@@ -1,0 +1,13 @@
+{
+  "name": "turn-rpg-server",
+  "version": "1.0.0",
+  "description": "턴제RPG 웹 게임 서버 (계정 저장 및 실시간 PvP/교환 지원)",
+  "main": "turn_rpg_app.js",
+  "scripts": {
+    "start": "node turn_rpg_app.js",
+    "start:all": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
