@@ -6,6 +6,8 @@
 
   const LOCAL_KEY = 'turn_rpg_local_save_v1';
   const TOKEN_KEY = 'turn_rpg_token_v1';
+  const VAULT_KEY = 'turn_rpg_vault_v1';
+  const LAST_NICK_KEY = 'turn_rpg_last_nick_v1';
 
   const state = {
     mode: 'guest', // 'server' | 'guest'
@@ -105,6 +107,36 @@
     };
   }
 
+  function loadVaultMap() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(VAULT_KEY) || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveToVault(nick, saveObj) {
+    if (!nick || !saveObj) return;
+    try {
+      const vault = loadVaultMap();
+      vault[nick] = { nick, save: sanitizeLocalSave(saveObj), updatedAt: Date.now() };
+      localStorage.setItem(VAULT_KEY, JSON.stringify(vault));
+      localStorage.setItem(LAST_NICK_KEY, nick);
+    } catch {}
+  }
+
+  function getFromVault(nick) {
+    if (!nick) return null;
+    const vault = loadVaultMap();
+    if (vault[nick] && vault[nick].save) return vault[nick];
+    try {
+      const local = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
+      if (local && local.nick === nick && local.save) return local;
+    } catch {}
+    return null;
+  }
+
   async function apiCall(path, method = 'GET', body = null) {
     const headers = { 'Content-Type': 'application/json' };
     if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
@@ -114,7 +146,11 @@
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || '요청 실패');
+    if (!res.ok) {
+      const err = new Error(data.error || '요청 실패');
+      err.status = res.status;
+      throw err;
+    }
     return data;
   }
 
@@ -131,12 +167,15 @@
     try {
       localStorage.setItem(LOCAL_KEY, JSON.stringify({ nick: state.nick, save: state.save }));
     } catch {}
+    if (state.mode === 'server') {
+      saveToVault(state.nick, state.save);
+    }
     if (state.mode === 'server' && state.token) {
       try {
-        await apiCall('/api/turn-rpg/save', 'POST', { save: state.save });
-        updateSaveStatus(`☁️ 서버 저장됨 (${state.nick})`);
+        const res = await apiCall('/api/turn-rpg/save', 'POST', { save: state.save });
+        updateSaveStatus(res.cloudBacked ? `☁️ 클라우드 영구 저장됨 (${state.nick})` : `☁️ 서버+기기 백업됨 (${state.nick})`);
       } catch {
-        updateSaveStatus('💾 로컬 백업 저장됨 (서버 재연결 대기)');
+        updateSaveStatus(`💾 기기 백업 저장됨 (${state.nick} · 재로그인 시 자동복구)`);
       }
     } else {
       updateSaveStatus('💾 로컬 저장됨 (게스트)');
@@ -147,6 +186,7 @@
     if (!state.save) return;
     try {
       localStorage.setItem(LOCAL_KEY, JSON.stringify({ nick: state.nick, save: state.save }));
+      if (state.mode === 'server') saveToVault(state.nick, state.save);
     } catch {}
     if (state.mode === 'server' && state.token && navigator.onLine !== false) {
       try {
@@ -210,14 +250,46 @@
     const password = $('auth-pw').value;
     $('auth-error').textContent = '';
     try {
-      const endpoint = state.authTab === 'login' ? '/api/turn-rpg/login' : '/api/turn-rpg/register';
-      const data = await apiCall(endpoint, 'POST', { nick, password });
+      let data;
+      let autoRestored = false;
+      if (state.authTab === 'login') {
+        try {
+          data = await apiCall('/api/turn-rpg/login', 'POST', { nick, password });
+        } catch (loginErr) {
+          const vault = loginErr.status === 404 ? getFromVault(nick) : null;
+          if (vault && password.length >= 4) {
+            data = await apiCall('/api/turn-rpg/register', 'POST', {
+              nick,
+              password,
+              initialSave: vault.save,
+            });
+            autoRestored = true;
+          } else {
+            throw loginErr;
+          }
+        }
+      } else {
+        const vault = getFromVault(nick);
+        data = await apiCall('/api/turn-rpg/register', 'POST', {
+          nick,
+          password,
+          initialSave: vault ? vault.save : undefined,
+        });
+      }
+
       state.token = data.token;
       localStorage.setItem(TOKEN_KEY, data.token);
       state.mode = 'server';
       state.nick = data.profile.nick;
       state.save = sanitizeLocalSave(data.profile.save);
-      updateSaveStatus(`☁️ 서버 저장됨 (${state.nick})`);
+      saveToVault(state.nick, state.save);
+      updateSaveStatus(
+        autoRestored
+          ? `♻️ 백업 데이터로 자동 복구됨 (${state.nick})`
+          : data.cloudBacked
+            ? `☁️ 클라우드 영구 저장됨 (${state.nick})`
+            : `☁️ 서버+기기 백업됨 (${state.nick})`
+      );
       enterLobby();
     } catch (err) {
       $('auth-error').textContent = err.message;
@@ -3459,13 +3531,26 @@
         state.mode = 'server';
         state.nick = data.profile.nick;
         state.save = sanitizeLocalSave(data.profile.save);
-        updateSaveStatus(`☁️ 서버 저장됨 (${state.nick})`);
+        saveToVault(state.nick, state.save);
+        updateSaveStatus(data.cloudBacked ? `☁️ 클라우드 영구 저장됨 (${state.nick})` : `☁️ 서버+기기 백업됨 (${state.nick})`);
         enterLobby();
         return;
       } catch {
         localStorage.removeItem(TOKEN_KEY);
         state.token = null;
       }
+    }
+    let lastNick = localStorage.getItem(LAST_NICK_KEY) || '';
+    if (!lastNick) {
+      try {
+        const local = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
+        if (local && local.nick) lastNick = local.nick;
+      } catch {}
+    }
+    const vault = lastNick ? getFromVault(lastNick) : null;
+    if (lastNick && vault) {
+      $('auth-nick').value = lastNick;
+      $('auth-error').textContent = '🔄 업데이트가 적용되었습니다. 비밀번호로 로그인하면 기존 캐릭터·T가 자동 복구됩니다!';
     }
     showScreen('login');
   }

@@ -22,7 +22,133 @@ const db = loadJSON(ACC_FILE, { accounts: {}, tokens: {} });
 db.accounts = db.accounts || {};
 db.tokens = db.tokens || {};
 
-function persistSync() {
+// Optional external persistent storage for Render / ephemeral hosts:
+// 1) Upstash Redis REST: UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
+// 2) Private GitHub Gist: TURN_RPG_GIST_ID + TURN_RPG_GH_TOKEN
+const UPSTASH_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
+const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const UPSTASH_KEY = process.env.TURN_RPG_REDIS_KEY || 'turn_rpg_db_v1';
+
+const GIST_ID = process.env.TURN_RPG_GIST_ID || '';
+const GIST_TOKEN = process.env.TURN_RPG_GH_TOKEN || '';
+const GIST_FILE = 'turn_rpg_accounts.json';
+
+function hasCloudStore() {
+  return Boolean((UPSTASH_URL && UPSTASH_TOKEN) || (GIST_ID && GIST_TOKEN));
+}
+
+function applyLoadedDb(raw) {
+  if (!raw || typeof raw !== 'object') return;
+  if (raw.accounts && typeof raw.accounts === 'object') {
+    for (const [nick, acc] of Object.entries(raw.accounts)) {
+      if (acc && typeof acc === 'object') {
+        db.accounts[nick] = {
+          ...acc,
+          save: sanitizeSave(acc.save),
+        };
+      }
+    }
+  }
+  if (raw.tokens && typeof raw.tokens === 'object') {
+    Object.assign(db.tokens, raw.tokens);
+  }
+}
+
+let cloudLoadPromise = null;
+async function ensureCloudLoaded() {
+  if (!hasCloudStore()) return;
+  if (cloudLoadPromise) return cloudLoadPromise;
+  cloudLoadPromise = (async () => {
+    try {
+      if (UPSTASH_URL && UPSTASH_TOKEN) {
+        const res = await fetch(`${UPSTASH_URL}/get/${encodeURIComponent(UPSTASH_KEY)}`, {
+          headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data.result === 'string' && data.result) {
+            applyLoadedDb(JSON.parse(data.result));
+          }
+        }
+      } else if (GIST_ID && GIST_TOKEN) {
+        const res = await fetch(`https://api.github.com/gists/${GIST_ID}`, {
+          headers: {
+            Authorization: `Bearer ${GIST_TOKEN}`,
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'jpg-turn-rpg-server',
+          },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const content = data?.files?.[GIST_FILE]?.content;
+          if (typeof content === 'string' && content) {
+            applyLoadedDb(JSON.parse(content));
+          }
+        }
+      }
+      persistLocalSync();
+    } catch (err) {
+      console.error('Cloud DB load warning:', err.message);
+    }
+  })();
+  return cloudLoadPromise;
+}
+
+let cloudFlushTimer = null;
+let cloudFlushing = false;
+let cloudPending = false;
+
+async function flushCloudNow() {
+  if (!hasCloudStore()) return;
+  if (cloudFlushing) {
+    cloudPending = true;
+    return;
+  }
+  cloudFlushing = true;
+  try {
+    const payload = JSON.stringify(db);
+    if (UPSTASH_URL && UPSTASH_TOKEN) {
+      await fetch(`${UPSTASH_URL}/set/${encodeURIComponent(UPSTASH_KEY)}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${UPSTASH_TOKEN}`,
+          'Content-Type': 'text/plain; charset=utf-8',
+        },
+        body: payload,
+      });
+    } else if (GIST_ID && GIST_TOKEN) {
+      await fetch(`https://api.github.com/gists/${GIST_ID}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${GIST_TOKEN}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'jpg-turn-rpg-server',
+        },
+        body: JSON.stringify({ files: { [GIST_FILE]: { content: payload } } }),
+      });
+    }
+  } catch (err) {
+    console.error('Cloud DB save warning:', err.message);
+  } finally {
+    cloudFlushing = false;
+    if (cloudPending) {
+      cloudPending = false;
+      flushCloudNow();
+    }
+  }
+}
+
+function scheduleCloudFlush() {
+  if (!hasCloudStore()) return;
+  if (cloudFlushTimer) clearTimeout(cloudFlushTimer);
+  cloudFlushTimer = setTimeout(() => {
+    cloudFlushTimer = null;
+    flushCloudNow();
+  }, 400);
+}
+
+function persistLocalSync() {
   const tmp = ACC_FILE + '.tmp';
   const payload = JSON.stringify(db);
   fs.writeFileSync(tmp, payload, 'utf8');
@@ -34,6 +160,11 @@ function persistSync() {
       fs.unlinkSync(tmp);
     } catch {}
   }
+}
+
+function persistSync() {
+  persistLocalSync();
+  scheduleCloudFlush();
 }
 
 function hashPw(pw, salt) {
@@ -339,6 +470,9 @@ function buildSharePayload(req) {
 
 async function handleHTTP(req, res) {
   const urlPath = req.url.split('?')[0];
+  // Attach body listeners synchronously before any async await so request events are never missed
+  const bodyPromise = req.method === 'POST' ? readBody(req) : null;
+  await ensureCloudLoaded();
 
   if (req.method === 'GET' && urlPath === '/api/turn-rpg/share-link') {
     return jsonRes(res, 200, buildSharePayload(req));
@@ -362,7 +496,7 @@ async function handleHTTP(req, res) {
   }
 
   if (req.method === 'POST' && urlPath === '/api/turn-rpg/register') {
-    const body = await readBody(req);
+    const body = await bodyPromise;
     const nick = String(body.nick || '').trim();
     const pw = String(body.password || '');
     if (!NICK_RE.test(nick)) {
@@ -376,20 +510,22 @@ async function handleHTTP(req, res) {
     }
     const salt = crypto.randomBytes(16).toString('hex');
     const pwHash = hashPw(pw, salt);
+    const hasInitial = body.initialSave && typeof body.initialSave === 'object';
     db.accounts[nick] = {
       salt,
       pwHash,
-      save: createFreshSave(),
+      save: hasInitial ? sanitizeSave(body.initialSave) : createFreshSave(),
       createdAt: Date.now(),
     };
     const token = crypto.randomBytes(24).toString('hex');
     db.tokens[token] = nick;
-    persistSync();
-    return jsonRes(res, 200, { token, profile: publicProfile(nick) });
+    persistLocalSync();
+    await flushCloudNow();
+    return jsonRes(res, 200, { token, restored: hasInitial, cloudBacked: hasCloudStore(), profile: publicProfile(nick) });
   }
 
   if (req.method === 'POST' && urlPath === '/api/turn-rpg/login') {
-    const body = await readBody(req);
+    const body = await bodyPromise;
     const nick = String(body.nick || '').trim();
     const pw = String(body.password || '');
     const acc = db.accounts[nick];
@@ -402,7 +538,7 @@ async function handleHTTP(req, res) {
     const token = crypto.randomBytes(24).toString('hex');
     db.tokens[token] = nick;
     persistSync();
-    return jsonRes(res, 200, { token, profile: publicProfile(nick) });
+    return jsonRes(res, 200, { token, cloudBacked: hasCloudStore(), profile: publicProfile(nick) });
   }
 
   if (req.method === 'GET' && urlPath === '/api/turn-rpg/me') {
@@ -411,11 +547,11 @@ async function handleHTTP(req, res) {
     if (!nick || !db.accounts[nick]) {
       return jsonRes(res, 401, { error: '로그인이 필요합니다.' });
     }
-    return jsonRes(res, 200, { profile: publicProfile(nick) });
+    return jsonRes(res, 200, { cloudBacked: hasCloudStore(), profile: publicProfile(nick) });
   }
 
   if (req.method === 'POST' && urlPath === '/api/turn-rpg/save') {
-    const body = await readBody(req);
+    const body = await bodyPromise;
     const token = getTokenFromReq(req, body);
     const nick = token && db.tokens[token];
     if (!nick || !db.accounts[nick]) {
@@ -424,11 +560,11 @@ async function handleHTTP(req, res) {
     db.accounts[nick].save = sanitizeSave(body.save);
     db.accounts[nick].updatedAt = Date.now();
     persistSync();
-    return jsonRes(res, 200, { ok: true, profile: publicProfile(nick) });
+    return jsonRes(res, 200, { ok: true, cloudBacked: hasCloudStore(), profile: publicProfile(nick) });
   }
 
   if (req.method === 'POST' && urlPath === '/api/turn-rpg/logout') {
-    const body = await readBody(req);
+    const body = await bodyPromise;
     const token = getTokenFromReq(req, body);
     if (token && db.tokens[token]) {
       delete db.tokens[token];
