@@ -1143,8 +1143,8 @@
         <div class="fight-hub-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
             <div style="flex:1;">
-              <div style="font-weight:900;font-size:0.96rem;color:#f3f4f6;">📖 스토리 — 부서진 영역의 조각(T)</div>
-              <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">진행도 <strong>${clearedCount}/${totalStages}</strong> · 클리어 <strong style="color:var(--gold);">+1 T</strong> &amp; 보스 특별보상</div>
+              <div style="font-weight:900;font-size:0.96rem;color:#f3f4f6;">📖 스토리 — 수퍼테라 쟁탈전 (1~6화)</div>
+              <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">진행도 <strong>${clearedCount}/${totalStages}</strong> · 1회 클리어 전용 · <strong style="color:var(--gold);">+1 T</strong> &amp; 보스 특별보상</div>
             </div>
             <button id="btn-fight-story" class="btn-gray" style="padding:10px 14px;white-space:nowrap;">스토리</button>
           </div>
@@ -1237,15 +1237,16 @@
   }
 
   function openStoryModal() {
-    openModal('📖 스토리 — 부서진 영역의 조각(T)', (body) => {
+    openModal('📖 스토리 — 수퍼테라 쟁탈전 (1~6화)', (body) => {
       const clearedMap = state.save.record.storyCleared || {};
       const clearedCount = Data.STORY_STAGES.filter((s) => clearedMap[s.id]).length;
+      const allSixDone = clearedCount >= Data.STORY_STAGES.length;
 
       let html = `
         <div class="story-dialogue-box">
-          <div style="font-weight:800;color:#f3f4f6;margin-bottom:3px;">🌌 아르카나 필드의 붕괴</div>
-          부서진 영역의 에너지 <strong>테라(T)</strong>를 모아 3명의 대보스에게 빼앗긴 필드의 조각을 되찾으세요.<br/>
-          <span style="color:var(--gold);font-weight:700;">스테이지 승리 기본 +1 T</span> · 보스 격파 시 <strong>보스 특별보상</strong> 지급! (${clearedCount}/${Data.STORY_STAGES.length} 클리어)
+          <div style="font-weight:800;color:#f3f4f6;margin-bottom:3px;">💎 수퍼테라(Super Tera)를 향한 싸움</div>
+          모든 캐릭터와 보스들이 궁극의 힘 <strong>[수퍼테라]</strong>를 얻기 위해 격돌합니다! (제6화까지 공개 · <strong>TO BE CONTINUED</strong>)<br/>
+          <span style="color:var(--gold);font-weight:700;">스테이지 승리 기본 +1 T</span> · <strong>각 화는 1번 깨면 재도전할 수 없습니다.</strong> (${clearedCount}/${Data.STORY_STAGES.length} 완료)
         </div>
       `;
 
@@ -1259,28 +1260,38 @@
           ? `기본 +1 T · <span style="color:#d1d5db;">🎁 ${bossInfo.specialDesc}</span>`
           : `보상 <strong style="color:var(--gold);">+1 T</strong>`;
 
-        return `<div class="list-item" style="${!unlocked ? 'opacity:0.55;' : ''}">
+        return `<div class="list-item" style="${!unlocked || cleared ? 'opacity:0.6;' : ''}">
           <div class="list-item-col">
             <div class="list-title">
-              [${st.chapter}] ${st.title} ${cleared ? '<span style="color:#4ade80;font-size:0.74rem;">✔ 클리어</span>' : ''}
+              [${st.chapter}] ${st.title} ${cleared ? '<span style="color:#4ade80;font-size:0.74rem;">✔ 클리어 (완료)</span>' : ''}
             </div>
             <div class="list-sub">
               🗺️ ${mapName} · 적: ${enemyIcons}<br/>
               ${rewardBadge}
             </div>
           </div>
-          ${unlocked
-            ? `<button class="btn-gray" data-story="${st.id}" style="padding:8px 14px;white-space:nowrap;">출격</button>`
-            : `<button class="btn-gray" disabled style="padding:8px 12px;opacity:0.5;">🔒 잠김</button>`}
+          ${cleared
+            ? `<button class="btn-gray" disabled style="padding:8px 12px;opacity:0.5;white-space:nowrap;">완료됨</button>`
+            : unlocked
+              ? `<button class="btn-gray" data-story="${st.id}" style="padding:8px 14px;white-space:nowrap;">출격</button>`
+              : `<button class="btn-gray" disabled style="padding:8px 12px;opacity:0.5;">🔒 잠김</button>`}
         </div>`;
       }).join('');
+
+      if (allSixDone) {
+        html += `
+          <div class="story-dialogue-box" style="text-align:center;font-weight:800;color:#fcd34d;">
+            ✨ 제6화까지 모두 클리어했습니다! — TO BE CONTINUED... ✨
+          </div>
+        `;
+      }
 
       body.innerHTML = html;
 
       body.querySelectorAll('button[data-story]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const st = Data.STORY_STAGES.find((x) => x.id === btn.dataset.story);
-          if (!st) return;
+          if (!st || state.save.record.storyCleared?.[st.id]) return;
           Audio.click();
           openStoryIntroModal(st);
         });
@@ -1316,6 +1327,10 @@
   }
 
   function openStoryIntroModal(st) {
+    if (state.save.record.storyCleared?.[st.id]) {
+      openStoryModal();
+      return;
+    }
     const frames = st.cutscene && st.cutscene.length
       ? st.cutscene
       : (st.intro || []).map((line) => ({
@@ -2374,6 +2389,11 @@
       triggerArenaShake();
     }
 
+    function spawnLineBeamVfx(cx, cy, axis, vfx) {
+      activeVfx.push({ kind: 'line_beam', cx, cy, axis, vfx: vfx || 'row_fire', t: 0, dur: 0.56 });
+      if (vfx === 'warlord' || vfx === 'row_laser') triggerArenaShake();
+    }
+
     function spawnAoeVfx(cx, cy, theme) {
       const t = theme || '';
       const palette =
@@ -2910,6 +2930,41 @@
             ctx.fill();
           }
           ctx.restore();
+        } else if (fx.kind === 'line_beam') {
+          const alpha = 1 - p;
+          const v = fx.vfx;
+          const col =
+            v === 'warlord' || v === 'row_fire'
+              ? `rgba(249, 115, 22, ${alpha})`
+              : v === 'col_thunder'
+                ? `rgba(250, 204, 21, ${alpha})`
+                : v === 'col_wind'
+                  ? `rgba(74, 222, 128, ${alpha})`
+                  : `rgba(56, 189, 248, ${alpha})`;
+          ctx.save();
+          ctx.lineCap = 'round';
+          if (fx.axis === 'row') {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = (v === 'warlord' ? 28 : 20) * alpha;
+            ctx.beginPath();
+            ctx.moveTo(8, fx.cy);
+            ctx.lineTo(w - 8, fx.cy);
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+            ctx.lineWidth = 5 * alpha;
+            ctx.stroke();
+          } else {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 20 * alpha;
+            ctx.beginPath();
+            ctx.moveTo(fx.cx, 8);
+            ctx.lineTo(fx.cx, h - 8);
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+            ctx.lineWidth = 5 * alpha;
+            ctx.stroke();
+          }
+          ctx.restore();
         }
 
         if (p >= 1) activeVfx.splice(i, 1);
@@ -2996,6 +3051,7 @@
       spawnPetalStorm,
       spawnDomainStorm,
       spawnSlashVfx,
+      spawnLineBeamVfx,
       spawnAoeVfx,
       spawnShieldVfx,
       spawnHealWaveVfx,
@@ -3055,6 +3111,16 @@
       if (ev.type === 'heal_wave') {
         const pt = ev.x != null ? getCellCenter(ev.x, ev.y) : null;
         if (pt) ArenaFX.spawnHealWaveVfx(pt.x, pt.y, ev.vfx);
+      }
+
+      if (ev.type === 'row_beam') {
+        const pt = getCellCenter(2, ev.y);
+        if (pt) ArenaFX.spawnLineBeamVfx(pt.x, pt.y, 'row', ev.vfx);
+      }
+
+      if (ev.type === 'col_beam') {
+        const pt = getCellCenter(ev.x, 2);
+        if (pt) ArenaFX.spawnLineBeamVfx(pt.x, pt.y, 'col', ev.vfx);
       }
 
       if (ev.type === 'field') {
@@ -3410,15 +3476,20 @@
       rec.opponents[b.opponentId].wins += 1;
       if (b.mode === 'pvp') rec.pvpWins = (rec.pvpWins || 0) + 1;
 
-      gainedT = b.rewardT || 1;
+      const alreadyStoryCleared = b.mode === 'story' && b.storyStage && !!rec.storyCleared?.[b.storyStage.id];
 
       if (b.mode === 'story' && b.storyStage) {
         if (!rec.storyCleared) rec.storyCleared = {};
-        rec.storyCleared[b.storyStage.id] = (rec.storyCleared[b.storyStage.id] || 0) + 1;
+        if (!alreadyStoryCleared) {
+          rec.storyCleared[b.storyStage.id] = 1;
+          gainedT = b.rewardT || 1;
+        }
+      } else {
+        gainedT = b.rewardT || 1;
       }
 
       const bossId = b.bossId || (b.mode === 'boss' ? b.opponentId : null);
-      if (bossId) {
+      if (bossId && !alreadyStoryCleared) {
         if (!rec.bossCleared) rec.bossCleared = {};
         rec.bossCleared[bossId] = (rec.bossCleared[bossId] || 0) + 1;
         const bossInfo = Data.BOSSES.find((x) => x.id === bossId);

@@ -96,75 +96,87 @@
     grid: buildGrid(bp.topRows),
   }));
 
-  // 스킬 규칙 (5x6 컴팩트 아레나 맞춤)
+  // 스킬 규칙 (5x6 컴팩트 아레나 맞춤 · 밸런스 평준화 + 행/열/십자/버프/필드 마법)
   const SKILL_RULES = {
-    ram_charge: { type: 'target', range: 3, dmg: 50, selfDmg: 25, dash: true },
-    ice_barrier: { type: 'self', shield: 35 },
-    sky_blessing: { type: 'self', healAll: 25 },
-    slime_burst: { type: 'self', radius: 2, dmg: 45, hitsAllies: true, suicide: true },
-    concussion_shot: { type: 'target', range: 2, dmg: 45, stun: 1 },
-    solar_flare: { type: 'self', radius: 3, dmg: 24 },
-    meteor_spark: { type: 'target', range: 2, dmg: 32, splash: 1 },
-    abyss_breath: { type: 'self', radius: 2, dmg: 38, vfx: 'abyss_breath' },
-    time_blast: { type: 'target', range: 3, dmg: 65, stun: 1, vfx: 'time_blast' },
-    astral_nova: { type: 'self', radius: 2, dmg: 48, shield: 30, vfx: 'astral_nova' },
-    orbital_strike: { type: 'target', range: 3, dmg: 58, splash: 1, splashDmg: 30, vfx: 'orbital_strike' },
-    crimson_petal_storm: { type: 'self', radius: 3, dmg: 60, stunAll: 1, vfx: 'petal_storm' },
-    snow_heal: { type: 'self', healAll: 30 },
-    frost_fang: { type: 'target', range: 3, dmg: 70 },
-    aurora_gift: { type: 'self', radius: 3, dmg: 35, healAll: 25 },
-    // 최강 이벤트 필드 마법 & 추가 스킬
+    iron_rally: { type: 'self', shieldAll: 18 },
+    flame_row_arrow: { type: 'target', range: 3, dmg: 32, rowSweep: true, vfx: 'row_fire' },
+    wind_step: { type: 'target', range: 3, dmg: 42, dash: true },
+    ice_barrier: { type: 'self', shield: 38 },
+    quake_cross: { type: 'target', range: 1, dmg: 38, cross: true, vfx: 'quake_cross' },
+    spark_chain: { type: 'target', range: 2, dmg: 32, splash: 1, vfx: 'meteor_spark' },
+    ram_charge: { type: 'target', range: 3, dmg: 48, selfDmg: 15, dash: true },
+    thunder_column: { type: 'target', range: 3, dmg: 38, colSweep: true, vfx: 'col_thunder' },
+    shadow_ambush: { type: 'target', range: 3, dmg: 48, dash: true },
+    concussion_shot: { type: 'target', range: 2, dmg: 40, stun: 1 },
+    meteor_spark: { type: 'target', range: 2, dmg: 34, splash: 1 },
+    slime_burst: { type: 'self', radius: 2, dmg: 52, hitsAllies: true, suicide: true },
+    valor_song: { type: 'self', healAll: 18, atkBuffAll: 8 },
+    sky_blessing: { type: 'self', healAll: 26 },
+    piercing_row_shot: { type: 'target', range: 4, dmg: 42, rowSweep: true, vfx: 'row_laser' },
+    aegis_dome: { type: 'self', shieldAll: 26 },
+    gale_dive: { type: 'target', range: 3, dmg: 36, colSweep: true, selfAtkBuff: 6, vfx: 'col_wind' },
+    solar_flare: { type: 'self', radius: 3, dmg: 28 },
+    astral_nova: { type: 'self', radius: 2, dmg: 38, shield: 25, vfx: 'astral_nova' },
+    abyss_breath: { type: 'self', radius: 2, dmg: 36, vfx: 'abyss_breath' },
+    time_blast: { type: 'target', range: 3, dmg: 46, stun: 1, vfx: 'time_blast' },
+    orbital_strike: { type: 'target', range: 3, dmg: 44, cross: true, splashDmg: 26, vfx: 'orbital_strike' },
+    crimson_petal_storm: { type: 'self', radius: 3, dmg: 38, stunAll: 1, vfx: 'petal_storm' },
+    snow_heal: { type: 'self', healAll: 26 },
+    frost_fang: { type: 'target', range: 3, dmg: 48 },
+    aurora_gift: { type: 'self', radius: 3, dmg: 30, healAll: 22 },
+    soul_harvest: { type: 'self', radius: 2, dmg: 32, healSelf: 22, vfx: 'abyss_breath' },
+    // 최강 이벤트 필드 마법 & 추가 스킬 (밸런스 조정)
     field_ares: {
       type: 'field',
       fieldId: 'field_ares',
       name: '패왕의 영역',
       icon: '🔱',
-      moveBonus: 3,
-      rangeBonus: 2,
+      moveBonus: 2,
+      rangeBonus: 1,
       extraSkill: {
         id: 'warlord_slash',
         name: '패왕 참격',
-        cooldown: 0,
+        cooldown: 1,
         needsTarget: true,
-        desc: '추가 스킬 [패왕 참격] 사거리 4칸 내 적에게 80 피해를 준다',
+        desc: '행마법 [패왕 참격] 사거리 3칸 내 적의 가로 1행 전체에 42 피해 (쿨타임 1턴)',
       },
     },
-    warlord_slash: { type: 'target', range: 4, dmg: 80, vfx: 'warlord' },
+    warlord_slash: { type: 'target', range: 3, dmg: 42, rowSweep: true, vfx: 'warlord' },
     field_selene: {
       type: 'field',
       fieldId: 'field_selene',
       name: '성운의 결계',
       icon: '🔮',
-      moveBonus: 3,
-      rangeBonus: 2,
+      moveBonus: 2,
+      rangeBonus: 1,
       extraSkill: {
         id: 'nebula_collapse',
         name: '별빛 붕괴',
         cooldown: 1,
         needsTarget: false,
-        desc: '추가 스킬 [별빛 붕괴] 반경 4칸 내 적들에게 50 피해 + 아군 전체 HP 25 회복 (쿨타임 1턴)',
+        desc: '추가 스킬 [별빛 붕괴] 반경 3칸 내 적들에게 34 피해 + 아군 전체 HP 18 회복 (쿨타임 1턴)',
       },
     },
-    nebula_collapse: { type: 'self', radius: 4, dmg: 50, healAll: 25, vfx: 'nebula' },
+    nebula_collapse: { type: 'self', radius: 3, dmg: 34, healAll: 18, vfx: 'nebula' },
     field_kaguya: {
       type: 'field',
       fieldId: 'field_kaguya',
       name: '만개: 홍화세계',
       icon: '🌺',
-      moveBonus: 3,
-      rangeBonus: 3,
+      moveBonus: 2,
+      rangeBonus: 2,
       extraSkill: {
         id: 'kaguya_petal_storm',
         name: '극: 홍화검풍',
         cooldown: 1,
         needsTarget: false,
-        desc: '추가 스킬 [극: 홍화검풍] 반경 4칸 내 적들에게 75 피해 + 1턴 기절 (쿨타임 1턴)',
+        desc: '추가 스킬 [극: 홍화검풍] 반경 3칸 내 적들에게 40 피해 + 1턴 기절 (쿨타임 1턴)',
       },
     },
-    kaguya_petal_storm: { type: 'self', radius: 4, dmg: 75, stunAll: 1, vfx: 'petal_storm' },
-    boss_inferno: { type: 'self', radius: 2, dmg: 28 },
-    boss_laser: { type: 'self', radius: 3, dmg: 22 },
-    boss_judgement: { type: 'self', radius: 2, dmg: 32, healSelf: 30 },
+    kaguya_petal_storm: { type: 'self', radius: 3, dmg: 40, stunAll: 1, vfx: 'petal_storm' },
+    boss_inferno: { type: 'self', radius: 2, dmg: 26 },
+    boss_laser: { type: 'self', radius: 3, dmg: 24 },
+    boss_judgement: { type: 'self', radius: 2, dmg: 28, healSelf: 24 },
   };
 
   function getSkillRule(unit) {
@@ -546,14 +558,41 @@
         result.landing = { x: unit.x, y: unit.y };
       }
       state.events.push({ type: 'attack', sourceUid: unit.uid, targetUid: target.uid, skill: true, vfx: rule.vfx || sk.id });
-      applyDamage(state, unit, target, rule.dmg);
-      if (rule.splash) {
-        const sDmg = rule.splashDmg ?? rule.dmg;
-        for (const e of getLiving(enemies)) {
-          if (e.uid !== target.uid && dist(e, target) <= rule.splash) {
-            applyDamage(state, unit, e, sDmg);
+      const targetRowY = target.y;
+      const targetColX = target.x;
+
+      if (rule.rowSweep) {
+        state.events.push({ type: 'row_beam', sourceUid: unit.uid, y: targetRowY, vfx: rule.vfx || sk.id });
+        const rowTargets = getLiving(enemies).filter((e) => e.y === targetRowY);
+        state.logs.push(`🔥 가로 ${targetRowY + 1}행 관통 일격! (${rowTargets.length}명 명중)`);
+        for (const e of rowTargets) applyDamage(state, unit, e, rule.dmg);
+      } else if (rule.colSweep) {
+        state.events.push({ type: 'col_beam', sourceUid: unit.uid, x: targetColX, vfx: rule.vfx || sk.id });
+        const colTargets = getLiving(enemies).filter((e) => e.x === targetColX);
+        state.logs.push(`⚡ 세로 ${targetColX + 1}열 관통 일격! (${colTargets.length}명 명중)`);
+        for (const e of colTargets) applyDamage(state, unit, e, rule.dmg);
+      } else {
+        applyDamage(state, unit, target, rule.dmg);
+        if (rule.cross) {
+          const sDmg = rule.splashDmg ?? rule.dmg;
+          for (const e of getLiving(enemies)) {
+            if (e.uid !== target.uid && Math.abs(e.x - targetColX) + Math.abs(e.y - targetRowY) === 1) {
+              applyDamage(state, unit, e, sDmg);
+            }
           }
         }
+        if (rule.splash) {
+          const sDmg = rule.splashDmg ?? rule.dmg;
+          for (const e of getLiving(enemies)) {
+            if (e.uid !== target.uid && dist(e, target) <= rule.splash) {
+              applyDamage(state, unit, e, sDmg);
+            }
+          }
+        }
+      }
+      if (rule.selfAtkBuff && isAlive(unit)) {
+        unit.atk += rule.selfAtkBuff;
+        state.logs.push(`⚔️ ${unit.emoji} ${unit.name} 공격력 +${rule.selfAtkBuff} 강화! (ATK ${unit.atk})`);
       }
       if (rule.stun && isAlive(target)) {
         target.stunned = rule.stun;
@@ -573,6 +612,13 @@
       unit.shield += rule.shield;
       state.logs.push(`🛡️ ${unit.emoji} ${unit.name}에게 보호막 +${rule.shield}! (총 ${unit.shield})`);
       state.events.push({ type: 'shield', targetUid: unit.uid, amount: rule.shield, x: unit.x, y: unit.y, vfx: sk.id });
+    }
+    if (rule.shieldAll) {
+      for (const a of getLiving(allies)) {
+        a.shield += rule.shieldAll;
+        state.events.push({ type: 'shield', targetUid: a.uid, amount: rule.shieldAll, x: a.x, y: a.y, vfx: sk.id });
+      }
+      state.logs.push(`🛡️ 아군 전체에게 보호막 +${rule.shieldAll}!`);
     }
     if (rule.radius) {
       state.events.push({
@@ -600,6 +646,12 @@
     if (rule.healAll) {
       state.events.push({ type: 'heal_wave', sourceUid: unit.uid, x: unit.x, y: unit.y, vfx: sk.id });
       for (const a of getLiving(allies)) healUnit(state, unit, a, rule.healAll);
+    }
+    if (rule.atkBuffAll) {
+      for (const a of getLiving(allies)) {
+        a.atk += rule.atkBuffAll;
+      }
+      state.logs.push(`🎵 아군 전체 공격력 +${rule.atkBuffAll} 강화!`);
     }
     if (rule.healSelf) healUnit(state, unit, unit, rule.healSelf);
     if (rule.suicide && isAlive(unit)) {
@@ -673,13 +725,31 @@
     const moveTie = dist(t, unit) * 0.01;
     if (rule.type === 'target') {
       for (const target of getRuleTargets(state, unit, rule, t)) {
-        let score = estimateHit(target, rule.dmg) + 8;
-        if (rule.splash) {
-          const sDmg = rule.splashDmg ?? rule.dmg;
+        let score = 8;
+        if (rule.rowSweep) {
           for (const e of enemies) {
-            if (e.uid !== target.uid && dist(e, target) <= rule.splash) score += estimateHit(e, sDmg);
+            if (e.y === target.y) score += estimateHit(e, rule.dmg);
+          }
+        } else if (rule.colSweep) {
+          for (const e of enemies) {
+            if (e.x === target.x) score += estimateHit(e, rule.dmg);
+          }
+        } else {
+          score += estimateHit(target, rule.dmg);
+          if (rule.cross) {
+            const sDmg = rule.splashDmg ?? rule.dmg;
+            for (const e of enemies) {
+              if (e.uid !== target.uid && Math.abs(e.x - target.x) + Math.abs(e.y - target.y) === 1) score += estimateHit(e, sDmg);
+            }
+          }
+          if (rule.splash) {
+            const sDmg = rule.splashDmg ?? rule.dmg;
+            for (const e of enemies) {
+              if (e.uid !== target.uid && dist(e, target) <= rule.splash) score += estimateHit(e, sDmg);
+            }
           }
         }
+        if (rule.selfAtkBuff) score += 12;
         if (rule.stun && isAlive(target)) score += 15;
         if (rule.selfDmg) score -= unit.hp <= rule.selfDmg ? 200 : rule.selfDmg * 0.6;
         consider(score - moveTie, t, actionType, target.uid);
@@ -745,11 +815,17 @@
 
     if (rule && rule.type === 'self' && !rule.radius) {
       if (rule.shield && unit.shield < 15 && nearestEnemyDist(enemies, approach) <= 4) {
-        consider(22, approach, 'skill', null);
+        consider(24, approach, 'skill', null);
       }
-      if (rule.healAll) {
+      if (rule.shieldAll && nearestEnemyDist(enemies, approach) <= 5) {
+        consider(allies.length * 14, approach, 'skill', null);
+      }
+      if (rule.atkBuffAll) {
+        const heal = rule.healAll ? allies.reduce((s, a) => s + Math.min(rule.healAll, a.maxHp - a.hp), 0) : 0;
+        consider(allies.length * 13 + heal * 0.6, approach, 'skill', null);
+      } else if (rule.healAll) {
         const heal = allies.reduce((s, a) => s + Math.min(rule.healAll, a.maxHp - a.hp), 0);
-        if (heal >= 35) consider(heal * 0.8, approach, 'skill', null);
+        if (heal >= 24) consider(heal * 0.8, approach, 'skill', null);
       }
     }
 
