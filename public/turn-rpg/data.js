@@ -868,7 +868,7 @@
     },
   ];
 
-  // 메인 스토리: 「수퍼테라(Super Tera) 쟁탈전」 (1화 ~ 6화 · TO BE CONTINUED)
+  // 메인 스토리: 「수퍼테라(Super Tera) 쟁탈전」 (1화 ~ 6화 · TO BE CONTINUED · 고난이도)
   const STORY_STAGES = [
     {
       id: 'story_1_1',
@@ -877,16 +877,20 @@
       mapIndex: 0,
       rewardT: 1,
       isBoss: false,
-      enemyName: '🔥 성채 탐색대',
-      enemies: ['vanguard', 'ember_archer'],
+      enemyName: '🔥 성채 정예 탐색대',
+      enemies: [
+        { id: 'vanguard', name: '성채 선봉장', emoji: '🛡️', hp: 145, atk: 38, move: 2, range: 1, rarity: 'rare', skill: CHAR_MAP.vanguard.skill },
+        { id: 'ember_archer', name: '성채 화염사수', emoji: '🏹', hp: 120, atk: 42, move: 2, range: 2, rarity: 'rare', skill: CHAR_MAP.ember_archer.skill },
+        { id: 'thunder_lancer', name: '성채 창기병', emoji: '⚡', hp: 135, atk: 42, move: 2, range: 2, rarity: 'rare', skill: CHAR_MAP.thunder_lancer.skill },
+      ],
       intro: [
         '모든 것을 초월하는 궁극의 결정 [수퍼테라(Super Tera)]가 이 세계에 모습을 드러냈다.',
         '각지의 영웅과 군주들이 수퍼테라를 손에 넣기 위해 격돌하기 시작한다! (1회 클리어 전용)',
       ],
       cutscene: [
         { bg: 'shatter', left: { emoji: '💎', name: '수퍼테라' }, right: { emoji: '🌌', name: '격돌하는 영웅들' }, active: 'narrator', speaker: '내레이션', line: '세상의 모든 힘을 초월한다는 전설의 결정 [수퍼테라]. 그것을 손에 넣기 위해 수많은 전사들이 검을 들었다.', fx: 'shatter' },
-        { bg: 'citadel', left: { emoji: '🛡️', name: '아군 선봉' }, right: { emoji: '🏹', name: '성채 탐색대' }, active: 'left', speaker: '아군 지휘관', line: '첫 번째 수퍼테라 반응이 불타는 성채에서 포착됐다! 다른 경쟁자들보다 먼저 확보해야 해!', fx: 'flash' },
-        { bg: 'citadel', left: { emoji: '🛡️', name: '아군 선봉' }, right: { emoji: '🏹', name: '성채 탐색대' }, active: 'right', speaker: '성채 탐색대', line: '어림없다! 수퍼테라는 우리 붉은 마왕 진영의 것이다. 여기서 물러나지 마라!', fx: 'shake' },
+        { bg: 'citadel', left: { emoji: '🛡️', name: '아군 선봉' }, right: { emoji: '🏹', name: '성채 정예 탐색대' }, active: 'left', speaker: '아군 지휘관', line: '첫 번째 수퍼테라 반응이 불타는 성채에서 포착됐다! 다른 경쟁자들보다 먼저 확보해야 해!', fx: 'flash' },
+        { bg: 'citadel', left: { emoji: '🛡️', name: '아군 선봉' }, right: { emoji: '⚡', name: '성채 창기병' }, active: 'right', speaker: '성채 탐색대', line: '어림없다! 정예 3인조가 성문을 지킨다. 수퍼테라는 우리 붉은 마왕 진영의 것이다!', fx: 'shake' },
       ],
       outro: '탐색대를 꺾고 첫 단서를 얻었다! 수퍼테라의 쟁탈전이 본격적으로 시작된다. (+1 T 획득)',
       outroCutscene: [
@@ -901,11 +905,15 @@
       rewardT: 1,
       isBoss: true,
       bossId: 'boss_red_demon',
-      enemyName: '👹 붉은 마왕',
-      enemies: BOSSES[0].units,
+      enemyName: '👹 붉은 마왕 군단',
+      enemies: [
+        { id: 'crimson_witch', name: '마왕의 화염마녀', emoji: '🔥', hp: 140, atk: 44, move: 2, range: 2, rarity: 'hero', skill: CHAR_MAP.crimson_witch.skill },
+        { id: 'boss_demon_core', name: '붉은 마왕', emoji: '👹', hp: 300, atk: 44, move: 2, range: 2, rarity: 'legend', skill: BOSSES[0].units[0].skill },
+        { id: 'thunder_lancer', name: '마왕 친위대', emoji: '⚡', hp: 150, atk: 44, move: 2, range: 2, rarity: 'hero', skill: CHAR_MAP.thunder_lancer.skill },
+      ],
       intro: [
-        '성채 중심에 선 [붉은 마왕] 역시 수퍼테라를 차지하려 앞길을 가로막는다.',
-        '마왕을 꺾고 첫 번째 수퍼테라 단서와 보스 특별보상을 손에 넣자!',
+        '성채 중심에 선 [붉은 마왕]이 정예 친위대·화염마녀와 함께 수퍼테라를 차지하려 한다.',
+        '만반의 덱 편성으로 마왕 군단을 돌파하고 보스 특별보상을 손에 넣자!',
       ],
       cutscene: [
         { bg: 'citadel', left: { emoji: '⚔️', name: '아군 지휘관' }, right: { emoji: '👹', name: '붉은 마왕' }, active: 'right', speaker: '붉은 마왕', line: '크하하하! 너희도 수퍼테라를 노리고 여기까지 온 거냐!', fx: 'boss' },
@@ -924,16 +932,20 @@
       mapIndex: 3,
       rewardT: 1,
       isBoss: false,
-      enemyName: '⚔️ 투기장 도전자단',
-      enemies: ['stone_breaker', 'cannon_gnome', 'wind_scout'],
+      enemyName: '⚔️ 투기장 정예 도전자단',
+      enemies: [
+        { id: 'stone_breaker', name: '투기장 파쇄왕', emoji: '🔨', hp: 165, atk: 45, move: 2, range: 1, rarity: 'hero', skill: CHAR_MAP.stone_breaker.skill },
+        { id: 'cannon_gnome', name: '강화 공성포수', emoji: '💣', hp: 150, atk: 44, move: 2, range: 2, rarity: 'hero', skill: CHAR_MAP.cannon_gnome.skill },
+        { id: 'silver_bard', name: '투기장 악사', emoji: '🎵', hp: 155, atk: 38, move: 2, range: 2, rarity: 'hero', skill: CHAR_MAP.silver_bard.skill },
+      ],
       intro: [
         '수퍼테라가 숨겨져 있다는 왕실 투기장에 각지의 강자들이 몰려들었다.',
-        '서로 수퍼테라를 빼앗기 위해 치고받는 혼전 속에서 살아남아야 한다!',
+        '공성포수의 기절과 악사의 회복·강화를 뚫고 치열한 승부에서 살아남아야 한다!',
       ],
       cutscene: [
-        { bg: 'arena', left: { emoji: '🔥', name: '화염 마녀' }, right: { emoji: '💣', name: '공성 포수' }, active: 'left', speaker: '화염 마녀', line: '투기장 전체가 수퍼테라를 노리는 도전자들로 가득해!', fx: 'flash' },
-        { bg: 'arena', left: { emoji: '💣', name: '공성 포수' }, right: { emoji: '🔨', name: '파쇄병' }, active: 'right', speaker: '투기장 도전자단', line: '먼저 쟁취하는 쪽이 주인이 된다! 너희부터 치우고 수퍼테라를 가져가겠다!', fx: 'shake' },
-        { bg: 'arena', left: { emoji: '⚔️', name: '아군 지휘관' }, right: { emoji: '🍃', name: '바람 정찰병' }, active: 'left', speaker: '아군 지휘관', line: '좋다, 수퍼테라를 향한 승부라면 정정당당하게 받아주지!', fx: 'flash' },
+        { bg: 'arena', left: { emoji: '🔥', name: '화염 마녀' }, right: { emoji: '💣', name: '공성 포수' }, active: 'left', speaker: '화염 마녀', line: '투기장 전체가 수퍼테라를 노리는 도전자들로 가득해! 게다가 실력이 예사롭지 않아!', fx: 'flash' },
+        { bg: 'arena', left: { emoji: '💣', name: '공성 포수' }, right: { emoji: '🔨', name: '파쇄병' }, active: 'right', speaker: '투기장 도전자단', line: '먼저 쟁취하는 쪽이 주인이 된다! 선율로 전력을 끌어올려 너희부터 치우겠다!', fx: 'shake' },
+        { bg: 'arena', left: { emoji: '⚔️', name: '아군 지휘관' }, right: { emoji: '🎵', name: '투기장 악사' }, active: 'left', speaker: '아군 지휘관', line: '좋다, 수퍼테라를 향한 승부라면 정정당당하게 받아주지!', fx: 'flash' },
       ],
       outro: '도전자들을 제압했다! 투기장 지하에서 거대한 고대 수호 병기가 깨어난다… (+1 T 획득)',
       outroCutscene: [
@@ -948,16 +960,20 @@
       rewardT: 1,
       isBoss: true,
       bossId: 'boss_metal_titan',
-      enemyName: '🦾 기갑 메탈 타이탄',
-      enemies: BOSSES[1].units,
+      enemyName: '🦾 메탈 타이탄 기갑군단',
+      enemies: [
+        { id: 'mech_overlord', name: '선봉 강철군주', emoji: '🤖', hp: 175, atk: 46, move: 2, range: 2, rarity: 'legend', skill: CHAR_MAP.mech_overlord.skill },
+        { id: 'boss_titan_core', name: '기갑 메탈 타이탄', emoji: '🦾', hp: 360, atk: 48, move: 2, range: 2, rarity: 'legend', skill: BOSSES[1].units[0].skill },
+        { id: 'frost_guard', name: '기갑 방패병', emoji: '🧊', hp: 170, atk: 36, move: 2, range: 1, rarity: 'hero', skill: CHAR_MAP.frost_guard.skill },
+      ],
       intro: [
-        '투기장의 고대 병기 [기갑 메탈 타이탄]까지 수퍼테라의 동력을 노리고 움직이기 시작했다!',
-        '강철 장갑을 뚫고 두 번째 승부에서 승리하자.',
+        '투기장의 고대 병기 [기갑 메탈 타이탄]이 강철 군주·호위병과 함께 수퍼테라의 동력을 독점하려 한다!',
+        '궤도 십자 폭격과 타이탄 레이저를 버텨내며 강철 군단을 격파하자!',
       ],
       cutscene: [
         { bg: 'arena', left: { emoji: '⚔️', name: '아군 지휘관' }, right: { emoji: '🦾', name: '기갑 메탈 타이탄' }, active: 'right', speaker: '기갑 메탈 타이탄', line: '지이잉— 수퍼테라 에너지 감지. 동력로 완전 충전을 위해 경쟁자를 배제한다.', fx: 'boss' },
-        { bg: 'arena', left: { emoji: '⚔️', name: '아군 지휘관' }, right: { emoji: '🧊', name: '기갑 호위병' }, active: 'right', speaker: '기갑 호위병', line: '강철 방벽을 뚫기 전까진 타이탄의 코어에 닿을 수 없다!', fx: 'shake' },
-        { bg: 'arena', left: { emoji: '⚙️', name: '청동 거인' }, right: { emoji: '🦾', name: '기갑 메탈 타이탄' }, active: 'left', speaker: '아군 지휘관', line: '다양한 행마법과 범위 스킬을 총동원해 호위병부터 무너뜨리자!', fx: 'flash' },
+        { bg: 'arena', left: { emoji: '🤖', name: '강철 군주' }, right: { emoji: '🧊', name: '기갑 호위병' }, active: 'right', speaker: '기갑 군단', line: '궤도 폭격과 서리 방벽 전개 완료! 어떤 침입자도 통과할 수 없다!', fx: 'shake' },
+        { bg: 'arena', left: { emoji: '⚙️', name: '청동 거인' }, right: { emoji: '🦾', name: '기갑 메탈 타이탄' }, active: 'left', speaker: '아군 지휘관', line: '다양한 행마법과 범위 스킬을 총동원해 강철 군단을 무너뜨리자!', fx: 'flash' },
       ],
       outro: '타이탄이 멈췄다! 수퍼테라의 마지막 좌표는 저 멀리 달빛 성전을 향하고 있다.',
       outroCutscene: [
@@ -971,16 +987,20 @@
       mapIndex: 2,
       rewardT: 1,
       isBoss: false,
-      enemyName: '🌙 성전 쟁탈단',
-      enemies: ['shadow_blade', 'thunder_lancer', 'crimson_witch'],
+      enemyName: '🌙 성전 전설 수호단',
+      enemies: [
+        { id: 'astral_knight', name: '성전 기사왕', emoji: '👑', hp: 195, atk: 48, move: 2, range: 2, rarity: 'legend', skill: CHAR_MAP.astral_knight.skill },
+        { id: 'phantom_sniper', name: '성전 명사수', emoji: '🎯', hp: 160, atk: 50, move: 2, range: 2, rarity: 'hero', skill: CHAR_MAP.phantom_sniper.skill },
+        { id: 'celestial_priest', name: '성전 대사제', emoji: '✨', hp: 165, atk: 40, move: 2, range: 2, rarity: 'hero', skill: CHAR_MAP.celestial_priest.skill },
+      ],
       intro: [
-        '달빛 성전에 모인 최정예 영웅들! 모두가 단 하나의 수퍼테라를 손에 넣기 위해 맞부딪친다.',
-        '이 난전을 뚫어야 성전 최심부로 들어갈 수 있다!',
+        '달빛 성전에 모인 전설급 최정예 영웅들! 모두가 단 하나의 수퍼테라를 손에 넣기 위해 맞부딪친다.',
+        '기사왕의 성좌 강림과 명사수의 행 관통 사격, 대사제의 치유를 돌파해야 한다!',
       ],
       cutscene: [
-        { bg: 'temple', left: { emoji: '⚙️', name: '청동 거인' }, right: { emoji: '🗡️', name: '성전 쟁탈단' }, active: 'narrator', speaker: '내레이션', line: '달빛 아래 거대한 마력이 소용돌이치는 성전. 모든 강자들이 최후의 한 걸음을 남겨두고 대치하고 있다.', fx: 'flash' },
-        { bg: 'temple', left: { emoji: '🔥', name: '화염 마녀' }, right: { emoji: '⚡', name: '번개 창기병' }, active: 'right', speaker: '성전 쟁탈단', line: '여기서 탈락하면 수퍼테라는 끝이다! 전력으로 승부하자!', fx: 'shake' },
-        { bg: 'temple', left: { emoji: '⚔️', name: '아군 지휘관' }, right: { emoji: '🗡️', name: '그림자 검객' }, active: 'left', speaker: '아군 지휘관', line: '우리의 전술이 한 수 위라는 걸 증명해 보이자! 돌격!', fx: 'flash' },
+        { bg: 'temple', left: { emoji: '⚙️', name: '청동 거인' }, right: { emoji: '👑', name: '성전 기사왕' }, active: 'narrator', speaker: '내레이션', line: '달빛 아래 거대한 마력이 소용돌이치는 성전. 모든 강자들이 최후의 한 걸음을 남겨두고 대치하고 있다.', fx: 'flash' },
+        { bg: 'temple', left: { emoji: '🔥', name: '화염 마녀' }, right: { emoji: '🎯', name: '성전 명사수' }, active: 'right', speaker: '성전 수호단', line: '여기서 탈락하면 수퍼테라는 끝이다! 성좌의 힘으로 전력 승부하자!', fx: 'shake' },
+        { bg: 'temple', left: { emoji: '⚔️', name: '아군 지휘관' }, right: { emoji: '✨', name: '성전 대사제' }, active: 'left', speaker: '아군 지휘관', line: '우리의 전술이 한 수 위라는 걸 증명해 보이자! 돌격!', fx: 'flash' },
       ],
       outro: '성전 쟁탈단을 돌파했다! 그러나 성전 최심부에는 이미 또 다른 존재가 기다리고 있었다… (+1 T 획득)',
       outroCutscene: [
@@ -995,16 +1015,20 @@
       rewardT: 1,
       isBoss: true,
       bossId: 'boss_abyss_seraph',
-      enemyName: '😈 심연의 타락천사',
-      enemies: BOSSES[2].units,
+      enemyName: '😈 타락천사와 심연의 흑룡',
+      enemies: [
+        { id: 'abyss_dragon', name: '심연의 흑룡', emoji: '🐉', hp: 205, atk: 50, move: 2, range: 2, rarity: 'legend', skill: CHAR_MAP.abyss_dragon.skill },
+        { id: 'boss_seraph_core', name: '심연의 타락천사', emoji: '😈', hp: 430, atk: 52, move: 2, range: 2, rarity: 'supreme', skill: BOSSES[2].units[1].skill },
+        { id: 'celestial_priest', name: '타락한 대사제', emoji: '✨', hp: 175, atk: 40, move: 2, range: 2, rarity: 'hero', skill: CHAR_MAP.celestial_priest.skill },
+      ],
       intro: [
-        '수퍼테라의 코어 앞에 나타난 또 한 명의 강적 [심연의 타락천사]!',
-        '이번 제6화를 제패하면 일단 여정은 [TO BE CONTINUED]로 이어집니다!',
+        '수퍼테라의 코어 앞에 나타난 최강의 강적 [심연의 타락천사]와 [심연의 흑룡]!',
+        '극악 난이도의 제6화를 제패하면 여정은 [TO BE CONTINUED]로 이어집니다!',
       ],
       cutscene: [
         { bg: 'temple', left: { emoji: '⚔️', name: '아군 지휘관' }, right: { emoji: '😈', name: '심연의 타락천사' }, active: 'right', speaker: '심연의 타락천사', line: '모두가 이 수퍼테라를 원하지… 하지만 진정한 주인이 되기엔 아직 누구도 부족하다!', fx: 'boss' },
-        { bg: 'temple', left: { emoji: '✨', name: '타락한 사제' }, right: { emoji: '😈', name: '심연의 타락천사' }, active: 'right', speaker: '심연의 타락천사', line: '너희가 수퍼테라를 감당할 그릇인지, 내 심연의 심판으로 직접 시험해 주마!', fx: 'field' },
-        { bg: 'temple', left: { emoji: '⚔️', name: '아군 지휘관' }, right: { emoji: '😈', name: '심연의 타락천사' }, active: 'left', speaker: '아군 지휘관', line: '물러설 이유 없다! 지금까지 모은 힘으로 타락천사를 넘어서자!', fx: 'flash' },
+        { bg: 'temple', left: { emoji: '🐉', name: '심연의 흑룡' }, right: { emoji: '😈', name: '심연의 타락천사' }, active: 'right', speaker: '심연의 타락천사', line: '심연의 흑룡과 함께 너희가 수퍼테라를 감당할 그릇인지 직접 시험해 주마!', fx: 'field' },
+        { bg: 'temple', left: { emoji: '⚔️', name: '아군 지휘관' }, right: { emoji: '😈', name: '심연의 타락천사' }, active: 'left', speaker: '아군 지휘관', line: '물러설 이유 없다! 지금까지 모은 영웅과 전술로 타락천사를 넘어서자!', fx: 'flash' },
       ],
       outro: '타락천사를 쓰러뜨렸다! 하지만 수퍼테라는 아직 완전히 열리지 않은 채 더 거대한 시공의 균열을 남기고 사라졌다… [제6화 · TO BE CONTINUED]',
       outroCutscene: [
