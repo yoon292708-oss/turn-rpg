@@ -1930,6 +1930,7 @@
       return;
     }
     const chips = [];
+    if (u.evasion > 0) chips.push(`<span class="st-chip st-shield">💨 회피 ${Math.round(u.evasion * 100)}%</span>`);
     if (u.shield > 0) chips.push(`<span class="st-chip st-shield">🛡️ 보호막 ${u.shield}</span>`);
     if (u.stunned > 0) chips.push('<span class="st-chip st-stun">💫 기절</span>');
     if (u.cooldown > 0) chips.push(`<span class="st-chip st-cd">쿨 ${u.cooldown}턴</span>`);
@@ -1941,6 +1942,7 @@
     const extraSk = b ? Engine.getExtraSkill(b, u) : null;
     const moveLabel = effMove > u.move ? `${effMove}(+${effMove - u.move})` : `${u.move}`;
     const rangeLabel = effRange > u.range ? `${effRange}(+${effRange - u.range})` : `${u.range}`;
+    const atkLabel = u.atk >= 9999 ? '☠️ 즉사(9999)' : `${u.atk}`;
 
     const sideLabel = u.side === 'player' ? '아군' : '적군';
     const sideCls = u.side === 'player' ? 'ally' : 'enemy';
@@ -1951,7 +1953,7 @@
           <span class="insp-side-tag ${sideCls}">${sideLabel}</span>
           ${u.acted && Engine.isAlive(u) ? '<span class="st-chip st-cd">행동완료</span>' : ''}
         </div>
-        <div class="insp-stats">HP ${u.hp}/${u.maxHp} · 공격 ${u.atk} · 이동 ${moveLabel} · 사거리 ${rangeLabel}</div>
+        <div class="insp-stats">HP ${u.hp}/${u.maxHp} · 공격 ${atkLabel} · 이동 ${moveLabel} · 사거리 ${rangeLabel}</div>
       </div>
       ${chips.length ? `<div class="insp-tags">${chips.join('')}</div>` : ''}
       ${u.skill ? `<div class="insp-skill">${u.skill.desc}</div>` : ''}

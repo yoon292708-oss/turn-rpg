@@ -866,6 +866,31 @@
         },
       ],
     },
+    {
+      id: 'boss_one_shot_phantom',
+      name: '즉사 사신',
+      emoji: '☠️',
+      difficulty: '극악',
+      rewardT: 1,
+      bonusT: 5,
+      specialCharId: 'astral_knight',
+      specialDesc: '기본 +1 T · 보스 특별보상: +5 T & 👑 성좌의 기사왕 지급 (보유 시 +1 T)',
+      desc: '체력은 단 1이지만 모든 공격·스킬을 90% 확률로 회피(MISS)하며, 스치면 9999 즉사 피해를 입힙니다!',
+      units: [
+        {
+          id: 'boss_phantom_core',
+          name: '즉사 사신',
+          emoji: '☠️',
+          hp: 1,
+          atk: 9999,
+          move: 2,
+          range: 1,
+          evasion: 0.9,
+          rarity: 'supreme',
+          skill: null,
+        },
+      ],
+    },
   ];
 
   // 메인 스토리: 「수퍼테라(Super Tera) 쟁탈전」 (1화 ~ 6화 · TO BE CONTINUED · 고난이도)

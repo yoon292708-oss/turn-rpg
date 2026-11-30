@@ -205,6 +205,7 @@
       maxHp: template.hp,
       hp: template.hp,
       atk: template.atk,
+      evasion: typeof template.evasion === 'number' ? template.evasion : 0,
       move: getMove(template),
       range: getRange(template),
       skill: template.skill ? { ...template.skill } : null,
@@ -408,8 +409,15 @@
     state.events.push({ type: 'ko', targetUid: unit.uid });
   }
 
-  function applyDamage(state, attacker, defender, baseDmg) {
+  function applyDamage(state, attacker, defender, baseDmg, opts = {}) {
     if (!isAlive(defender)) return 0;
+    if (!opts.evasionChecked && defender.evasion > 0 && attacker && attacker.uid !== defender.uid) {
+      if (Math.random() < defender.evasion) {
+        state.logs.push(`💨 ${defender.emoji} ${defender.name} 공격을 회피했다! (MISS ${Math.round(defender.evasion * 100)}%)`);
+        state.events.push({ type: 'miss', sourceUid: attacker.uid, targetUid: defender.uid });
+        return 0;
+      }
+    }
 
     let remaining = baseDmg;
     let absorbed = 0;
@@ -562,6 +570,7 @@
       const targetRowY = target.y;
       const targetColX = target.x;
 
+      let primaryDealt = 1;
       if (rule.rowSweep) {
         state.events.push({ type: 'row_beam', sourceUid: unit.uid, y: targetRowY, vfx: rule.vfx || sk.id });
         const rowTargets = getLiving(enemies).filter((e) => e.y === targetRowY);
@@ -573,7 +582,7 @@
         state.logs.push(`⚡ 세로 ${targetColX + 1}열 관통 일격! (${colTargets.length}명 명중)`);
         for (const e of colTargets) applyDamage(state, unit, e, rule.dmg);
       } else {
-        applyDamage(state, unit, target, rule.dmg);
+        primaryDealt = applyDamage(state, unit, target, rule.dmg);
         if (rule.cross) {
           const sDmg = rule.splashDmg ?? rule.dmg;
           for (const e of getLiving(enemies)) {
@@ -595,7 +604,7 @@
         unit.atk += rule.selfAtkBuff;
         state.logs.push(`⚔️ ${unit.emoji} ${unit.name} 공격력 +${rule.selfAtkBuff} 강화! (ATK ${unit.atk})`);
       }
-      if (rule.stun && isAlive(target)) {
+      if (rule.stun && primaryDealt > 0 && isAlive(target)) {
         target.stunned = rule.stun;
         state.logs.push(`🧱 ${target.emoji} ${target.name} 1턴 기절!`);
         state.events.push({ type: 'stun', targetUid: target.uid });
@@ -636,8 +645,8 @@
       }
       if (victims.length === 0) state.logs.push('…범위 안에 아무도 없었다!');
       for (const v of victims) {
-        applyDamage(state, unit, v, rule.dmg);
-        if (rule.stunAll && isAlive(v) && v.side !== unit.side) {
+        const dealt = applyDamage(state, unit, v, rule.dmg);
+        if (rule.stunAll && dealt > 0 && isAlive(v) && v.side !== unit.side) {
           v.stunned = rule.stunAll;
           state.logs.push(`🌸 ${v.emoji} ${v.name} 검풍에 휘말려 1턴 기절!`);
           state.events.push({ type: 'stun', targetUid: v.uid });
@@ -694,12 +703,17 @@
       const targets = getAttackTargets(state, unit, unit);
       const target = targets.find((t) => t.uid === targetUid) || null;
       if (target) {
-        const isHit = extra && typeof extra.hit === 'boolean' ? extra.hit : Math.random() < HIT_RATE;
+        const hitChance = target.evasion > 0 ? Math.max(0.05, 1 - target.evasion) : HIT_RATE;
+        const isHit = extra && typeof extra.hit === 'boolean' ? extra.hit : Math.random() < hitChance;
         result.hit = isHit;
         state.events.push({ type: 'attack', sourceUid: unit.uid, targetUid: target.uid, hit: isHit });
         if (isHit) {
-          state.logs.push(`⚔️ ${unit.emoji} ${unit.name} → ${target.emoji} ${target.name} 공격 명중!`);
-          applyDamage(state, unit, target, unit.atk);
+          state.logs.push(
+            unit.atk >= 9999
+              ? `☠️ ${unit.emoji} ${unit.name} → ${target.emoji} ${target.name} 즉사 일격 명중!`
+              : `⚔️ ${unit.emoji} ${unit.name} → ${target.emoji} ${target.name} 공격 명중!`
+          );
+          applyDamage(state, unit, target, unit.atk, { evasionChecked: true });
         } else {
           state.logs.push(`💨 ${unit.emoji} ${unit.name} → ${target.emoji} ${target.name} 공격 빗나감! (MISS)`);
           state.events.push({ type: 'miss', sourceUid: unit.uid, targetUid: target.uid });
