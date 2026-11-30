@@ -113,7 +113,11 @@
                 <span class="util-ico">📊</span>
                 <span>상대별 전적</span>
               </button>
-              <button id="btn-go-share" class="hub-util-btn span-2">
+              <button id="btn-go-ranking" class="hub-util-btn">
+                <span class="util-ico">🏆</span>
+                <span>전체 랭킹</span>
+              </button>
+              <button id="btn-go-share" class="hub-util-btn">
                 <span class="util-ico">🔗</span>
                 <span>친구 초대 링크</span>
               </button>
@@ -151,6 +155,21 @@
               <div id="supreme-rates-drawer" class="rates-drawer hidden"></div>
               <button id="btn-pull-supreme" class="btn-gray full-btn">최강 뽑기 (5 T)</button>
             </div>
+          </div>
+        </div>
+
+        <!-- Global Lounge Chat -->
+        <div id="lobby-chat-panel" class="panel-card chat-panel">
+          <div class="chat-head">
+            <span>💬 전체 채팅</span>
+            <span class="list-sub">실시간 대화 (최대 120자)</span>
+          </div>
+          <div id="lobby-chat-log" class="chat-feed">
+            <div class="list-sub">채팅을 불러오는 중...</div>
+          </div>
+          <div class="chat-input-row">
+            <input id="input-lobby-chat" class="modal-input" maxlength="120" placeholder="친구들과 대화해보세요..." />
+            <button id="btn-lobby-chat-send" class="btn-gray">전송</button>
           </div>
         </div>
       </div>
@@ -241,6 +260,24 @@
         <!-- Combat Log -->
         <div class="battle-mid">
           <div id="battle-log" class="battle-log"></div>
+        </div>
+
+        <!-- Live PvP Battle Chat -->
+        <div id="battle-chat-panel" class="panel-card chat-panel hidden">
+          <div class="chat-head">
+            <span>💬 상대와 실시간 채팅</span>
+            <div class="chat-quick-row">
+              <button class="chat-quick-btn" data-quick-chat="👍">👍</button>
+              <button class="chat-quick-btn" data-quick-chat="🔥">🔥</button>
+              <button class="chat-quick-btn" data-quick-chat="😱">😱</button>
+              <button class="chat-quick-btn" data-quick-chat="😂">😂</button>
+            </div>
+          </div>
+          <div id="battle-chat-log" class="chat-feed compact"></div>
+          <div class="chat-input-row">
+            <input id="input-battle-chat" class="modal-input" maxlength="100" placeholder="대전 중 메시지 입력..." />
+            <button id="btn-battle-chat-send" class="btn-gray">전송</button>
+          </div>
         </div>
       </div>
     </section>

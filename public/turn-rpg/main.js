@@ -322,6 +322,7 @@
 
   $('btn-logout').addEventListener('click', async () => {
     Audio.click();
+    stopLobbyChat();
     await persistSave();
     if (state.mode === 'server' && state.token) {
       try {
@@ -384,10 +385,97 @@
     updateSaveStatus(state.saveStatusText);
   }
 
+  function stopLobbyChat() {
+    if (state.lobbyChatTimer) {
+      clearInterval(state.lobbyChatTimer);
+      state.lobbyChatTimer = null;
+    }
+  }
+
+  function renderChatList(logEl, messages) {
+    if (!logEl) return;
+    const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 28;
+    logEl.innerHTML = '';
+    if (!messages || messages.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'list-sub';
+      empty.textContent = '아직 대화가 없습니다. 첫 인사를 남겨보세요!';
+      logEl.appendChild(empty);
+      return;
+    }
+    for (const m of messages) {
+      const row = document.createElement('div');
+      row.className = 'chat-msg';
+      const nickSpan = document.createElement('span');
+      nickSpan.className = `chat-msg-nick${m.isAdmin ? ' admin' : ''}`;
+      nickSpan.textContent = m.isAdmin ? `👑 ${m.nick}:` : m.isGuest ? `${m.nick}(게스트):` : `${m.nick}:`;
+      const textSpan = document.createElement('span');
+      textSpan.textContent = m.text;
+      row.appendChild(nickSpan);
+      row.appendChild(textSpan);
+      if (m.ts) {
+        const d = new Date(m.ts);
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'chat-msg-time';
+        timeSpan.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        row.appendChild(timeSpan);
+      }
+      logEl.appendChild(row);
+    }
+    if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  async function refreshLobbyChat() {
+    const logEl = $('lobby-chat-log');
+    if (!logEl) return;
+    try {
+      const data = await apiCall('/api/turn-rpg/chat');
+      renderChatList(logEl, data.messages || []);
+    } catch {}
+  }
+
+  async function sendLobbyChat() {
+    const inp = $('input-lobby-chat');
+    if (!inp) return;
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = '';
+    Audio.click();
+    try {
+      const data = await apiCall('/api/turn-rpg/chat', 'POST', { nick: state.nick, text });
+      renderChatList($('lobby-chat-log'), data.messages || []);
+      const logEl = $('lobby-chat-log');
+      if (logEl) logEl.scrollTop = logEl.scrollHeight;
+    } catch (err) {
+      inp.value = text;
+      alert(err.message || '채팅 전송 실패');
+    }
+  }
+
+  if ($('btn-lobby-chat-send')) {
+    $('btn-lobby-chat-send').addEventListener('click', sendLobbyChat);
+  }
+  if ($('input-lobby-chat')) {
+    $('input-lobby-chat').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendLobbyChat();
+    });
+  }
+
+  function startLobbyChat() {
+    stopLobbyChat();
+    refreshLobbyChat();
+    state.lobbyChatTimer = setInterval(() => {
+      const lobby = $('screen-lobby');
+      if (!lobby || lobby.classList.contains('hidden')) return;
+      refreshLobbyChat();
+    }, 4000);
+  }
+
   function enterLobby() {
     renderLobby();
     renderRatesDrawer();
     showScreen('lobby');
+    startLobbyChat();
 
     if (state.pendingJoin) {
       const pj = state.pendingJoin;
@@ -672,6 +760,69 @@
       body.innerHTML = html;
     });
   });
+
+  // ---------- Global Ranking ----------
+  if ($('btn-go-ranking')) {
+    $('btn-go-ranking').addEventListener('click', () => {
+      Audio.click();
+      openRankingModal();
+    });
+  }
+
+  function openRankingModal() {
+    openModal('🏆 전체 랭킹', (body) => {
+      body.innerHTML = `<div class="list-sub">랭킹 정보를 불러오는 중...</div>`;
+      apiCall('/api/turn-rpg/ranking')
+        .then((data) => {
+          const list = data.rankings || [];
+          if (list.length === 0) {
+            body.innerHTML = `<div class="list-sub" style="text-align:center;padding:16px;">아직 서버에 등록된 플레이어가 없습니다. 회원가입 후 첫 랭킹에 도전해보세요!</div>`;
+            return;
+          }
+          body.innerHTML = '';
+          const summary = document.createElement('div');
+          summary.className = 'list-sub';
+          summary.textContent = `서버 등록 유저 ${data.totalUsers || list.length}명 · 승리 수 기준 순위${state.mode === 'guest' ? ' (게스트는 회원가입 시 랭킹 등록)' : ''}`;
+          body.appendChild(summary);
+
+          list.forEach((u, idx) => {
+            const row = document.createElement('div');
+            const isMe = state.mode === 'server' && u.nick === state.nick;
+            row.className = `rank-row${isMe ? ' rank-me' : ''}`;
+
+            const left = document.createElement('div');
+            left.className = 'rank-left';
+            const badge = document.createElement('div');
+            badge.className = 'rank-badge';
+            badge.textContent = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+
+            const info = document.createElement('div');
+            const title = document.createElement('div');
+            title.className = 'list-title';
+            title.textContent = u.isAdmin ? `👑 ${u.nick}` : u.nick;
+            const sub = document.createElement('div');
+            sub.className = 'list-sub';
+            sub.textContent = `${u.wins}승 / ${u.matches}전 (승률 ${u.winRate}%) · PvP ${u.pvpWins}승 · 스토리 ${u.storyCount}/${Data.STORY_STAGES.length}`;
+            info.appendChild(title);
+            info.appendChild(sub);
+            left.appendChild(badge);
+            left.appendChild(info);
+
+            const right = document.createElement('div');
+            right.className = 'list-title';
+            right.style.color = 'var(--gold)';
+            right.textContent = `${u.wins}승`;
+
+            row.appendChild(left);
+            row.appendChild(right);
+            body.appendChild(row);
+          });
+        })
+        .catch((err) => {
+          body.innerHTML = `<div class="error-text">${err.message || '랭킹을 불러오지 못했습니다.'}</div>`;
+        });
+    });
+  }
 
   // ---------- Friend Share Link (No .bat required) ----------
   function copyText(text, btn) {
@@ -1618,6 +1769,8 @@
         state.tradeState.partnerOffer = p.charId;
         state.tradeState.partnerConfirm = false;
         renderActiveTradePanel();
+      } else if (p.kind === 'pvp_chat') {
+        appendBattleChat(p.nick || '상대', p.text || '', false);
       } else if (p.kind === 'trade_confirm' && state.tradeState) {
         state.tradeState.partnerConfirm = true;
         tryFinalizeTrade();
@@ -1626,13 +1779,66 @@
     }
   }
 
+  function appendBattleChat(nick, text, isMe) {
+    const logEl = $('battle-chat-log');
+    if (!logEl || !text) return;
+    const row = document.createElement('div');
+    row.className = 'chat-msg';
+    const nickSpan = document.createElement('span');
+    nickSpan.className = `chat-msg-nick${isMe ? ' admin' : ''}`;
+    nickSpan.textContent = `${isMe ? '나' : nick}:`;
+    const textSpan = document.createElement('span');
+    textSpan.textContent = text;
+    row.appendChild(nickSpan);
+    row.appendChild(textSpan);
+    logEl.appendChild(row);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function sendBattleChat(rawText) {
+    const b = state.battle;
+    if (!b || b.mode !== 'pvp' || !state.ws) return;
+    const text = String(rawText || '').trim().slice(0, 100);
+    if (!text) return;
+    Audio.click();
+    state.ws.send(JSON.stringify({ type: 'relay', payload: { kind: 'pvp_chat', nick: state.nick, text } }));
+    appendBattleChat(state.nick, text, true);
+  }
+
+  if ($('btn-battle-chat-send')) {
+    $('btn-battle-chat-send').addEventListener('click', () => {
+      const inp = $('input-battle-chat');
+      if (!inp) return;
+      const txt = inp.value;
+      inp.value = '';
+      sendBattleChat(txt);
+    });
+  }
+  if ($('input-battle-chat')) {
+    $('input-battle-chat').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const txt = e.target.value;
+        e.target.value = '';
+        sendBattleChat(txt);
+      }
+    });
+  }
+  document.querySelectorAll('.chat-quick-btn[data-quick-chat]').forEach((btn) => {
+    btn.addEventListener('click', () => sendBattleChat(btn.dataset.quickChat));
+  });
+
   // ---------- Battle Loop & UI ----------
   function startBattle(opts) {
+    stopLobbyChat();
     if (state.autoTimer) clearTimeout(state.autoTimer);
     state.autoBattle = false;
     $('btn-auto-battle').textContent = '⚡ 자동: OFF';
     $('btn-auto-battle').classList.remove('active');
     $('btn-auto-battle').disabled = opts.mode === 'pvp';
+    if ($('battle-chat-panel')) {
+      $('battle-chat-panel').classList.toggle('hidden', opts.mode !== 'pvp');
+      if ($('battle-chat-log')) $('battle-chat-log').innerHTML = '';
+    }
 
     const b = Engine.createBattleState(state.save.deck, opts.enemyUnits, {
       mode: opts.mode,

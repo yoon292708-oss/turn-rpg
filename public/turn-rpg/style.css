@@ -1974,3 +1974,128 @@ button {
   color: #9ca3af;
   font-weight: 700;
 }
+
+/* Ranking & Live Chat */
+.rank-row {
+  background: #0d121c;
+  border: 1px solid #2b3446;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rank-row.rank-me {
+  border-color: #9ca3af;
+  background: #1a2130;
+}
+
+.rank-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rank-badge {
+  min-width: 34px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 0.92rem;
+  color: #f3f4f6;
+}
+
+.chat-panel {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #e5e7eb;
+}
+
+.chat-feed {
+  height: 148px;
+  overflow-y: auto;
+  background: #090c13;
+  border: 1px solid #262e3d;
+  border-radius: 9px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.chat-feed.compact {
+  height: 104px;
+}
+
+.chat-msg {
+  word-break: break-word;
+  color: #e5e7eb;
+}
+
+.chat-msg-nick {
+  font-weight: 800;
+  color: #d1d5db;
+  margin-right: 5px;
+}
+
+.chat-msg-nick.admin {
+  color: #fcd34d;
+}
+
+.chat-msg-time {
+  font-size: 0.68rem;
+  color: #6b7280;
+  margin-left: 6px;
+}
+
+.chat-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-input-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px;
+  font-size: 0.84rem;
+}
+
+.chat-input-row button {
+  padding: 9px 14px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.chat-quick-row {
+  display: flex;
+  gap: 5px;
+}
+
+.chat-quick-btn {
+  background: #252c38;
+  border: 1px solid #444d5d;
+  color: #f3f4f6;
+  border-radius: 7px;
+  padding: 3px 8px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.chat-quick-btn:hover {
+  background: #333c4b;
+}

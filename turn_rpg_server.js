@@ -18,9 +18,10 @@ function loadJSON(file, fallback) {
   }
 }
 
-const db = loadJSON(ACC_FILE, { accounts: {}, tokens: {} });
+const db = loadJSON(ACC_FILE, { accounts: {}, tokens: {}, chat: [] });
 db.accounts = db.accounts || {};
 db.tokens = db.tokens || {};
+db.chat = Array.isArray(db.chat) ? db.chat.slice(-60) : [];
 
 // Optional external persistent storage for Render / ephemeral hosts:
 // 1) Upstash Redis REST: UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
@@ -51,6 +52,9 @@ function applyLoadedDb(raw) {
   }
   if (raw.tokens && typeof raw.tokens === 'object') {
     Object.assign(db.tokens, raw.tokens);
+  }
+  if (Array.isArray(raw.chat)) {
+    db.chat = raw.chat.slice(-60);
   }
 }
 
@@ -572,6 +576,60 @@ async function handleHTTP(req, res) {
       persistSync();
     }
     return jsonRes(res, 200, { ok: true });
+  }
+
+  if (req.method === 'GET' && urlPath === '/api/turn-rpg/ranking') {
+    const rankings = Object.entries(db.accounts)
+      .filter(([, acc]) => acc && acc.save)
+      .map(([nick, acc]) => {
+        const s = sanitizeSave(acc.save);
+        const r = s.record || {};
+        const wins = r.wins || 0;
+        const matches = r.matches || 0;
+        const pvpWins = r.pvpWins || 0;
+        const storyCount = Object.values(r.storyCleared || {}).filter((v) => v > 0).length;
+        const winRate = matches > 0 ? Math.round((wins / matches) * 100) : 0;
+        return {
+          nick,
+          wins,
+          matches,
+          pvpWins,
+          storyCount,
+          winRate,
+          isAdmin: Boolean(s.isAdmin),
+        };
+      })
+      .sort((a, b) => b.wins - a.wins || b.pvpWins - a.pvpWins || b.storyCount - a.storyCount || a.matches - b.matches)
+      .slice(0, 50);
+    return jsonRes(res, 200, { rankings, totalUsers: Object.keys(db.accounts).length });
+  }
+
+  if (req.method === 'GET' && urlPath === '/api/turn-rpg/chat') {
+    return jsonRes(res, 200, { messages: (db.chat || []).slice(-60) });
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/turn-rpg/chat') {
+    const body = await bodyPromise;
+    const token = getTokenFromReq(req, body);
+    const authedNick = token && db.tokens[token] && db.accounts[db.tokens[token]] ? db.tokens[token] : null;
+    const rawText = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!rawText) {
+      return jsonRes(res, 400, { error: '메시지를 입력하세요.' });
+    }
+    const rawNick = String(body.nick || '').trim().slice(0, 12);
+    const nick = authedNick || (NICK_RE.test(rawNick) ? rawNick : '게스트');
+    const isAdmin = authedNick ? Boolean(db.accounts[authedNick]?.save?.isAdmin) : false;
+    const msgObj = {
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      nick,
+      text: rawText,
+      isAdmin,
+      isGuest: !authedNick,
+      ts: Date.now(),
+    };
+    db.chat = [...(db.chat || []), msgObj].slice(-60);
+    persistSync();
+    return jsonRes(res, 200, { ok: true, message: msgObj, messages: db.chat });
   }
 
   return jsonRes(res, 404, { error: 'Unknown endpoint' });
