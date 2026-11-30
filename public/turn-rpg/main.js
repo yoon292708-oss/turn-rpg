@@ -1244,9 +1244,9 @@
 
       let html = `
         <div class="story-dialogue-box">
-          <div style="font-weight:800;color:#f3f4f6;margin-bottom:3px;">💎 수퍼테라(Super Tera)를 향한 싸움</div>
-          모든 캐릭터와 보스들이 궁극의 힘 <strong>[수퍼테라]</strong>를 얻기 위해 격돌합니다! (제6화까지 공개 · <strong>TO BE CONTINUED</strong>)<br/>
-          <span style="color:var(--gold);font-weight:700;">스테이지 승리 기본 +1 T</span> · <strong>각 화는 1번 깨면 재도전할 수 없습니다.</strong> (${clearedCount}/${Data.STORY_STAGES.length} 완료)
+          <div style="font-weight:800;color:#f3f4f6;">💎 수퍼테라(Super Tera)를 향한 싸움</div>
+          <div>모든 캐릭터와 보스들이 궁극의 힘 <strong>[수퍼테라]</strong>를 얻기 위해 격돌합니다! (제6화까지 공개 · <strong>TO BE CONTINUED</strong>)</div>
+          <div><span style="color:var(--gold);font-weight:700;">스테이지 승리 기본 +1 T</span> · <strong>각 화는 1번 깨면 재도전할 수 없습니다.</strong> (${clearedCount}/${Data.STORY_STAGES.length} 완료)</div>
         </div>
       `;
 
@@ -1257,7 +1257,7 @@
         const mapName = Engine.MAPS[st.mapIndex]?.name || '전장';
         const enemyIcons = st.enemies.map((e) => (typeof e === 'string' ? Data.CHAR_MAP[e]?.emoji || '👾' : e.emoji || '😈')).join(' ');
         const rewardBadge = bossInfo
-          ? `기본 +1 T · <span style="color:#d1d5db;">🎁 ${bossInfo.specialDesc}</span>`
+          ? `<span style="color:#d1d5db;">🎁 ${bossInfo.specialDesc}</span>`
           : `보상 <strong style="color:var(--gold);">+1 T</strong>`;
 
         return `<div class="list-item" style="${!unlocked || cleared ? 'opacity:0.6;' : ''}">
