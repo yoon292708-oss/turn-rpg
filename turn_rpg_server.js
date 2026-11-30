@@ -240,6 +240,7 @@ function sanitizeSave(raw) {
       typeof raw.tCurrency === 'number' && Number.isFinite(raw.tCurrency)
         ? Math.max(0, Math.round(raw.tCurrency * 10) / 10)
         : fresh.tCurrency,
+    isAdmin: Boolean(raw.isAdmin),
     owned,
     deck,
     record: {

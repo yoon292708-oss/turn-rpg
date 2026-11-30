@@ -96,7 +96,7 @@ function sendWS(ws, obj) {
 function generateRoomCode() {
   for (let i = 0; i < 50; i++) {
     const code = String(Math.floor(1000 + Math.random() * 9000));
-    if (!rooms.has(code)) return code;
+    if (!rooms.has(code) && code.toUpperCase() !== 'FFJF') return code;
   }
   return String(Math.floor(1000 + Math.random() * 9000));
 }

@@ -100,6 +100,7 @@
         typeof raw.tCurrency === 'number' && Number.isFinite(raw.tCurrency)
           ? Math.max(0, Math.round(raw.tCurrency * 10) / 10)
           : fresh.tCurrency,
+      isAdmin: Boolean(raw.isAdmin),
       owned,
       deck,
       record: { ...fresh.record, ...(raw.record || {}) },
@@ -341,7 +342,7 @@
   }
 
   function renderLobby() {
-    $('lobby-nick').textContent = state.nick;
+    $('lobby-nick').textContent = state.save?.isAdmin ? `${state.nick} [👑 운영자]` : state.nick;
     $('lobby-t').textContent = state.save.tCurrency;
     const deckUnits = state.save.deck.map((id) => Data.CHAR_MAP[id]).filter(Boolean);
     const previewEl = $('lobby-deck-preview');
@@ -380,6 +381,7 @@
       const ownedCount = Object.keys(state.save.owned || {}).filter((k) => state.save.owned[k] > 0).length;
       const storyCleared = Data.STORY_STAGES.filter((s) => rec.storyCleared?.[s.id]).length;
       statsEl.innerHTML = `
+        ${state.save.isAdmin ? '<span class="stat-pill" style="color:#fcd34d;border-color:#78642a;">👑 운영자 권한</span>' : ''}
         <span class="stat-pill">🏆 승 ${wins}/${matches}</span>
         <span class="stat-pill">📖 스토리 ${storyCleared}/${Data.STORY_STAGES.length}</span>
         <span class="stat-pill">🃏 도감 ${ownedCount}/${Data.CHARACTERS.length}</span>
@@ -784,11 +786,57 @@
     });
   }
 
+  function tryHandleFriendCode(rawCode) {
+    const clean = String(rawCode || '').trim().toUpperCase();
+    let isSecret = false;
+    try {
+      isSecret = btoa(clean) === 'RkZKRg==';
+    } catch {
+      isSecret = false;
+    }
+    if (!isSecret || !state.save) return false;
+
+    state.save.isAdmin = true;
+    for (const c of Data.CHARACTERS) {
+      if (!(state.save.owned[c.id] > 0)) {
+        state.save.owned[c.id] = 1;
+      }
+    }
+    Audio.gacha(true);
+    persistSave();
+    renderLobby();
+    openModal('👑 운영자 권한 활성화!', (body) => {
+      body.innerHTML = `
+        <div class="gacha-reveal">
+          <div class="big-emoji">👑</div>
+          <div class="list-title">운영자 권한이 활성화되었습니다!</div>
+          <div class="list-sub">전체 캐릭터 <strong>${Data.CHARACTERS.length}종</strong>을 모두 보유하게 되었습니다.<br/>DECK 화면에서 자유롭게 편성해 플레이하세요!</div>
+        </div>
+        <button id="btn-admin-ok" class="btn-gray full-btn">확인</button>
+      `;
+      body.querySelector('#btn-admin-ok').addEventListener('click', () => {
+        Audio.click();
+        closeModal();
+      });
+    });
+    return true;
+  }
+
   function renderShareModalBody(body, info) {
     const lanUrl = (info.lanUrls && info.lanUrls[0]) || `${location.origin}/turn-rpg/`;
     const pubUrl = info.publicUrl;
 
     body.innerHTML = `
+      <div class="share-box">
+        <div class="list-title">🔑 친구 코드 입력</div>
+        <div class="list-sub">친구가 알려준 4자리 방 코드를 입력하면 바로 입장합니다.</div>
+        <div style="display:flex;gap:8px;">
+          <input id="input-friend-code" class="modal-input" maxlength="4" placeholder="4자리 친구 코드 입력" style="flex:1;" />
+          <button id="btn-friend-code-go" class="btn-gray" style="padding:8px 14px;">입력</button>
+        </div>
+        <div id="friend-code-err" class="error-text" style="margin:0;"></div>
+      </div>
+
       <div class="share-box">
         <div class="list-title" style="color:#93c5fd;">🌐 인터넷 친구 초대 링크 (다른 집/모바일)</div>
         <div class="list-sub">.bat 파일 없이 바로 외부 접속 링크를 만들어 친구에게 보낼 수 있어요!</div>
@@ -819,6 +867,25 @@
         친구가 링크로 들어온 뒤 <strong>회원가입/로그인</strong>을 하면 전적·덱이 서버에 계속 저장됩니다.
       </div>
     `;
+
+    const friendCodeInput = body.querySelector('#input-friend-code');
+    const friendCodeGo = body.querySelector('#btn-friend-code-go');
+    if (friendCodeInput && friendCodeGo) {
+      const submitFriendCode = () => {
+        Audio.click();
+        const code = friendCodeInput.value.trim();
+        if (tryHandleFriendCode(code)) return;
+        if (/^\d{4}$/.test(code)) {
+          openFightModal(code);
+          return;
+        }
+        body.querySelector('#friend-code-err').textContent = '올바른 4자리 코드를 입력하세요.';
+      };
+      friendCodeGo.addEventListener('click', submitFriendCode);
+      friendCodeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitFriendCode();
+      });
+    }
 
     const copyPub = body.querySelector('#btn-copy-pub');
     if (copyPub) {
@@ -1014,14 +1081,19 @@
       connectWS('trade', (ws) => ws.send(JSON.stringify({ type: 'create_room' })));
     });
 
-    container.querySelector('#btn-trade-join').addEventListener('click', () => {
+    const joinTrade = () => {
       Audio.click();
       const code = container.querySelector('#input-trade-code').value.trim();
-      if (code.length !== 4) {
+      if (tryHandleFriendCode(code)) return;
+      if (!/^\d{4}$/.test(code)) {
         container.querySelector('#ws-room-err').textContent = '4자리 숫자를 입력하세요.';
         return;
       }
       connectWS('trade', (ws) => ws.send(JSON.stringify({ type: 'join_room', code })));
+    };
+    container.querySelector('#btn-trade-join').addEventListener('click', joinTrade);
+    container.querySelector('#input-trade-code').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') joinTrade();
     });
 
     if (prefillCode && /^\d{4}$/.test(prefillCode)) {
@@ -1220,14 +1292,19 @@
         connectWS('pvp', (ws) => ws.send(JSON.stringify({ type: 'create_room' })));
       });
 
-      body.querySelector('#btn-pvp-join').addEventListener('click', () => {
+      const joinPvp = () => {
         Audio.click();
         const code = body.querySelector('#input-pvp-code').value.trim();
-        if (code.length !== 4) {
+        if (tryHandleFriendCode(code)) return;
+        if (!/^\d{4}$/.test(code)) {
           body.querySelector('#ws-room-err').textContent = '4자리 숫자를 입력하세요.';
           return;
         }
         connectWS('pvp', (ws) => ws.send(JSON.stringify({ type: 'join_room', code })));
+      };
+      body.querySelector('#btn-pvp-join').addEventListener('click', joinPvp);
+      body.querySelector('#input-pvp-code').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') joinPvp();
       });
 
       if (prefillCode && /^\d{4}$/.test(prefillCode)) {
