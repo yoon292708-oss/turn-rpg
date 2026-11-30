@@ -334,13 +334,6 @@
   });
 
   // ---------- Lobby ----------
-  function getClaimableQuestCount() {
-    return Data.QUESTS.filter((q) => {
-      if (state.save.claimedQuests[q.id]) return false;
-      return q.progress(state.save) >= q.target;
-    }).length;
-  }
-
   function renderLobby() {
     $('lobby-nick').textContent = state.save?.isAdmin ? `${state.nick} [👑 운영자]` : state.nick;
     $('lobby-t').textContent = state.save.tCurrency;
@@ -389,11 +382,6 @@
     }
 
     updateSaveStatus(state.saveStatusText);
-
-    const qCount = getClaimableQuestCount();
-    const badge = $('quest-badge');
-    badge.classList.toggle('hidden', qCount === 0);
-    if (qCount > 0) badge.textContent = qCount;
   }
 
   function enterLobby() {
@@ -645,47 +633,6 @@
           draft.push(id);
         }
         renderDeckScreen();
-      });
-    });
-  }
-
-  // ---------- Quests ----------
-  $('btn-go-quest').addEventListener('click', () => {
-    Audio.click();
-    openQuestsModal();
-  });
-
-  function openQuestsModal() {
-    openModal('📜 퀘스트', (body) => {
-      body.innerHTML = Data.QUESTS.map((q) => {
-        const prog = Math.min(q.target, q.progress(state.save));
-        const pct = Math.round((prog / q.target) * 100);
-        const claimed = !!state.save.claimedQuests[q.id];
-        const ready = !claimed && prog >= q.target;
-        return `<div class="list-item">
-          <div class="list-item-col" style="flex:1;">
-            <div class="list-title">${q.title} <span style="color:var(--gold)">(+${q.rewardT} T)</span></div>
-            <div class="list-sub">${q.desc} (${prog}/${q.target})</div>
-            <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
-          </div>
-          <button class="${ready ? 'btn-gold' : 'btn-dark'}" data-qid="${q.id}" ${ready ? '' : 'disabled'} style="padding:8px 12px;font-size:0.8rem;">
-            ${claimed ? '완료' : ready ? '받기' : '진행중'}
-          </button>
-        </div>`;
-      }).join('');
-
-      body.querySelectorAll('button[data-qid]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const qid = btn.dataset.qid;
-          const q = Data.QUESTS.find((x) => x.id === qid);
-          if (!q || state.save.claimedQuests[qid] || q.progress(state.save) < q.target) return;
-          Audio.win();
-          state.save.claimedQuests[qid] = true;
-          state.save.tCurrency = Math.round((state.save.tCurrency + q.rewardT) * 10) / 10;
-          persistSave();
-          renderLobby();
-          openQuestsModal();
-        });
       });
     });
   }
@@ -1626,7 +1573,9 @@
           if (u.startsWith('enemy_')) return 'player_' + u.slice('enemy_'.length);
           return u;
         };
-        const extra = p.extra && p.extra.landing ? { landing: Engine.mirror(p.extra.landing) } : {};
+        const extra = {};
+        if (p.extra && p.extra.landing) extra.landing = Engine.mirror(p.extra.landing);
+        if (p.extra && typeof p.extra.hit === 'boolean') extra.hit = p.extra.hit;
         Engine.commitAction(
           b,
           'enemy',
@@ -2082,7 +2031,7 @@
 
     if (b.turnSide === 'player' && !b.winner && selectedUnit && pos) {
       btnAtk.disabled = false;
-      btnAtk.textContent = attackTargets.length > 0 ? `⚔️ 공격 (${attackTargets.length})` : '⚔️ 공격';
+      btnAtk.textContent = attackTargets.length > 0 ? `⚔️ 공격 65% (${attackTargets.length})` : '⚔️ 공격 65%';
       if (state.actionMode === 'attack') btnAtk.classList.add('active-mode');
 
       if (selectedUnit.skill) {
@@ -3175,7 +3124,9 @@
         const p2 = dst ? getCellCenter(dst.x, dst.y) : null;
         if (p1 && p2) {
           ArenaFX.spawnSlashVfx(p1.x, p1.y, p2.x, p2.y, !!ev.skill, ev.vfx, src?.range === 1, src?.rarity);
-          setTimeout(() => spawnVfxAt(p2.x, p2.y, 'vfx-impact', 380), 140);
+          if (ev.hit !== false) {
+            setTimeout(() => spawnVfxAt(p2.x, p2.y, 'vfx-impact', 380), 140);
+          }
         }
       }
 
@@ -3259,6 +3210,9 @@
           } else if (ev.type === 'shield') {
             pop.className = 'float-pop shield';
             pop.textContent = `🛡️+${ev.amount}`;
+          } else if (ev.type === 'miss') {
+            pop.className = 'float-pop miss';
+            pop.textContent = 'MISS!';
           }
           if (pop.textContent) {
             tok.appendChild(pop);
@@ -3278,7 +3232,9 @@
     const events = [...b.events];
 
     if (b.mode === 'pvp' && state.ws) {
-      const sendExtra = res.landing ? { landing: Engine.mirror(res.landing) } : {};
+      const sendExtra = {};
+      if (res.landing) sendExtra.landing = Engine.mirror(res.landing);
+      if (typeof res.hit === 'boolean') sendExtra.hit = res.hit;
       state.ws.send(
         JSON.stringify({
           type: 'relay',

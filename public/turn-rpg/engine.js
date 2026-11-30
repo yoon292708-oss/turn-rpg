@@ -8,6 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (Data) {
   const W = 5;
   const H = 6;
+  const HIT_RATE = 0.65;
   const SLOT_LABELS = ['FIRST · 맨앞', 'MIDDLE · 중간', 'LAST · 맨뒤'];
   const DIRS = [
     [0, -1],
@@ -693,9 +694,16 @@
       const targets = getAttackTargets(state, unit, unit);
       const target = targets.find((t) => t.uid === targetUid) || null;
       if (target) {
-        state.logs.push(`⚔️ ${unit.emoji} ${unit.name} → ${target.emoji} ${target.name} 공격!`);
-        state.events.push({ type: 'attack', sourceUid: unit.uid, targetUid: target.uid });
-        applyDamage(state, unit, target, unit.atk);
+        const isHit = extra && typeof extra.hit === 'boolean' ? extra.hit : Math.random() < HIT_RATE;
+        result.hit = isHit;
+        state.events.push({ type: 'attack', sourceUid: unit.uid, targetUid: target.uid, hit: isHit });
+        if (isHit) {
+          state.logs.push(`⚔️ ${unit.emoji} ${unit.name} → ${target.emoji} ${target.name} 공격 명중!`);
+          applyDamage(state, unit, target, unit.atk);
+        } else {
+          state.logs.push(`💨 ${unit.emoji} ${unit.name} → ${target.emoji} ${target.name} 공격 빗나감! (MISS)`);
+          state.events.push({ type: 'miss', sourceUid: unit.uid, targetUid: target.uid });
+        }
       } else {
         state.logs.push(`⏸ ${unit.emoji} ${unit.name} 대기`);
       }
@@ -856,6 +864,7 @@
   return {
     W,
     H,
+    HIT_RATE,
     SLOT_LABELS,
     MAPS,
     SKILL_RULES,
