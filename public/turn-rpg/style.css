@@ -545,6 +545,19 @@ button {
   transition: background 0.14s, border-color 0.14s, transform 0.1s;
 }
 
+.hub-boss-half {
+  padding: 12px 11px;
+  gap: 9px;
+}
+
+.hub-boss-half .hub-ico {
+  font-size: 1.4rem;
+}
+
+.hub-boss-half .hub-text strong {
+  font-size: 0.96rem;
+}
+
 .hub-arrow {
   margin-left: auto;
   font-size: 0.85rem;

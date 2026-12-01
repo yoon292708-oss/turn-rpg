@@ -68,6 +68,7 @@
         pvpWins: 0,
         bossCleared: {},
         storyCleared: {},
+        towerCleared: 0,
         opponents: {},
         gachaPulls: 0,
         tradesCompleted: 0,
@@ -103,7 +104,11 @@
       isAdmin: Boolean(raw.isAdmin),
       owned,
       deck,
-      record: { ...fresh.record, ...(raw.record || {}) },
+      record: {
+        ...fresh.record,
+        ...(raw.record || {}),
+        towerCleared: Math.min(10, Math.max(0, Math.floor(raw.record?.towerCleared || 0))),
+      },
       claimedQuests: raw.claimedQuests || {},
     };
   }
@@ -374,10 +379,12 @@
       const matches = rec.matches || 0;
       const ownedCount = Object.keys(state.save.owned || {}).filter((k) => state.save.owned[k] > 0).length;
       const storyCleared = Data.STORY_STAGES.filter((s) => rec.storyCleared?.[s.id]).length;
+      const towerCleared = Math.min(10, Math.max(0, Math.floor(rec.towerCleared || 0)));
       statsEl.innerHTML = `
         ${state.save.isAdmin ? '<span class="stat-pill" style="color:#fcd34d;border-color:#78642a;">👑 운영자 권한</span>' : ''}
         <span class="stat-pill">🏆 승 ${wins}/${matches}</span>
         <span class="stat-pill">📖 스토리 ${storyCleared}/${Data.STORY_STAGES.length}</span>
+        <span class="stat-pill">🗼 탑 ${towerCleared}/${Data.TOWER_FLOORS.length}</span>
         <span class="stat-pill">🃏 도감 ${ownedCount}/${Data.CHARACTERS.length}</span>
       `;
     }
@@ -802,7 +809,7 @@
             title.textContent = u.isAdmin ? `👑 ${u.nick}` : u.nick;
             const sub = document.createElement('div');
             sub.className = 'list-sub';
-            sub.textContent = `${u.wins}승 / ${u.matches}전 (승률 ${u.winRate}%) · PvP ${u.pvpWins}승 · 스토리 ${u.storyCount}/${Data.STORY_STAGES.length}`;
+            sub.textContent = `${u.wins}승 / ${u.matches}전 (승률 ${u.winRate}%) · PvP ${u.pvpWins}승 · 탑 ${u.towerCleared || 0}/${Data.TOWER_FLOORS.length}층 · 스토리 ${u.storyCount}/${Data.STORY_STAGES.length}`;
             info.appendChild(title);
             info.appendChild(sub);
             left.appendChild(badge);
@@ -1294,6 +1301,13 @@
     openBossModal();
   });
 
+  if ($('btn-go-tower')) {
+    $('btn-go-tower').addEventListener('click', () => {
+      Audio.click();
+      openTowerModal();
+    });
+  }
+
   function openFightModal(prefillCode = '') {
     openModal('⚔️ PLAY — 대전 선택', (body) => {
       const clearedCount = Data.STORY_STAGES.filter((s) => state.save.record.storyCleared?.[s.id]).length;
@@ -1615,6 +1629,76 @@
     });
   }
 
+  function openTowerModal() {
+    openModal('🗼 상급자 탑 (1~10층 · 극악)', (body) => {
+      const cleared = Math.min(10, Math.max(0, Math.floor(state.save.record?.towerCleared || 0)));
+      const headerHtml = `
+        <div class="fight-hub-card" style="margin-bottom:8px;">
+          <div style="font-weight:900;font-size:0.9rem;color:#f3f4f6;">최고 돌파 기록: <strong style="color:var(--gold);">${cleared} / ${Data.TOWER_FLOORS.length}층</strong></div>
+          <div style="font-size:0.76rem;color:var(--muted);margin-top:3px;">
+            상급자 전용 10층 연전! <strong>5층부터 적 선공</strong>이 적용되며 레전드·슈프림 덱과 수동 컨트롤이 필요합니다.
+          </div>
+        </div>
+      `;
+
+      const rowsHtml = Data.TOWER_FLOORS.map((fl) => {
+        const isCleared = fl.floor <= cleared;
+        const unlocked = fl.floor <= cleared + 1;
+        const unitTags = fl.units
+          .map((u) => {
+            const evaTxt = u.evasion ? `·회피${Math.round(u.evasion * 100)}%` : '';
+            const atkTxt = u.atk >= 9000 ? '즉사' : `ATK ${u.atk}`;
+            return `${u.emoji}${u.name}(HP ${u.hp}/${atkTxt}${evaTxt})`;
+          })
+          .join(' · ');
+        const specialHero = fl.specialCharId ? Data.CHAR_MAP[fl.specialCharId] : null;
+        const rewardTxt = isCleared
+          ? `재도전 +${fl.repeatRewardT} T`
+          : `최초 +${fl.firstRewardT} T${specialHero ? ` & ${specialHero.emoji} ${specialHero.name}` : ''}`;
+
+        return `
+          <div class="list-item" style="opacity:${unlocked ? '1' : '0.52'};">
+            <div class="list-item-col">
+              <div class="list-title">
+                ${isCleared ? '✅ ' : unlocked ? '🗼 ' : '🔒 '}${fl.name}
+                <span style="font-size:0.72rem;color:${fl.firstSide === 'enemy' ? '#fca5a5' : 'var(--muted)'};">[${fl.difficulty}]</span>
+              </div>
+              <div class="list-sub" style="margin-top:2px;">
+                <strong style="color:var(--gold);">${rewardTxt}</strong> · ${fl.desc}<br/>
+                <span style="color:#cbd5e1;">출현 적: ${unitTags}</span>
+              </div>
+            </div>
+            <button class="btn-gray" data-tower="${fl.id}" ${unlocked ? '' : 'disabled'} style="padding:8px 14px;white-space:nowrap;">
+              ${unlocked ? (isCleared ? '재도전' : '도전') : `${fl.floor - 1}층 필요`}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      body.innerHTML = headerHtml + rowsHtml;
+
+      body.querySelectorAll('button[data-tower]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const fl = Data.TOWER_FLOORS.find((x) => x.id === btn.dataset.tower);
+          if (!fl || fl.floor > cleared + 1) return;
+          Audio.click();
+          closeModal();
+          startBattle({
+            mode: 'tower',
+            opponentId: fl.id,
+            opponentName: `🗼 ${fl.name}`,
+            rewardT: fl.repeatRewardT,
+            mapIndex: fl.mapIndex,
+            firstSide: fl.firstSide,
+            towerFloor: fl,
+            enemyUnits: fl.units,
+            extraLog: fl.firstSide === 'enemy' ? `⚠️ 상급자 탑 ${fl.floor}층: 적이 먼저 행동합니다!` : undefined,
+          });
+        });
+      });
+    });
+  }
+
   // ---------- WebSocket Handler ----------
   function handleWSMessage(msg) {
     if (msg.type === 'room_created') {
@@ -1850,6 +1934,7 @@
     });
     b.storyStage = opts.storyStage || null;
     b.bossId = opts.bossId || null;
+    b.towerFloor = opts.towerFloor || null;
     if (opts.extraLog) b.logs.push(opts.extraLog);
     state.battle = b;
     state.selectedUnitUid = null;
@@ -3724,6 +3809,26 @@
         if (!alreadyStoryCleared) {
           rec.storyCleared[b.storyStage.id] = 1;
           gainedT = b.rewardT || 1;
+        }
+      } else if (b.mode === 'tower' && b.towerFloor) {
+        const prevTower = rec.towerCleared || 0;
+        const firstFloorClear = b.towerFloor.floor > prevTower;
+        if (firstFloorClear) {
+          rec.towerCleared = b.towerFloor.floor;
+          gainedT = b.towerFloor.firstRewardT || 2;
+          bonusLines.push(`🗼 ${b.towerFloor.floor}층 최초 돌파 보너스: +${gainedT} T`);
+          if (b.towerFloor.specialCharId) {
+            const hero = Data.CHAR_MAP[b.towerFloor.specialCharId];
+            if (!(state.save.owned[b.towerFloor.specialCharId] > 0)) {
+              state.save.owned[b.towerFloor.specialCharId] = 1;
+              if (hero) bonusLines.push(`🌟 탑 정상 제패 보상: ${hero.emoji} ${hero.name} 획득!`);
+            } else {
+              gainedT += 5;
+              if (hero) bonusLines.push(`♻️ ${hero.emoji} ${hero.name} 보유중 (중복 +5 T)`);
+            }
+          }
+        } else {
+          gainedT = b.towerFloor.repeatRewardT || 1;
         }
       } else {
         gainedT = b.rewardT || 1;

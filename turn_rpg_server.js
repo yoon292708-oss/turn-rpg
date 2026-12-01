@@ -203,6 +203,7 @@ function createFreshSave() {
       pvpWins: 0,
       bossCleared: {},
       storyCleared: {},
+      towerCleared: 0,
       opponents: {},
       gachaPulls: 0,
       tradesCompleted: 0,
@@ -254,6 +255,7 @@ function sanitizeSave(raw) {
       pvpWins: Math.max(0, Math.floor(rawRec.pvpWins || 0)),
       bossCleared: rawRec.bossCleared && typeof rawRec.bossCleared === 'object' ? rawRec.bossCleared : {},
       storyCleared: rawRec.storyCleared && typeof rawRec.storyCleared === 'object' ? rawRec.storyCleared : {},
+      towerCleared: Math.min(10, Math.max(0, Math.floor(rawRec.towerCleared || 0))),
       opponents: rawRec.opponents && typeof rawRec.opponents === 'object' ? rawRec.opponents : {},
       gachaPulls: Math.max(0, Math.floor(rawRec.gachaPulls || 0)),
       tradesCompleted: Math.max(0, Math.floor(rawRec.tradesCompleted || 0)),
@@ -588,6 +590,7 @@ async function handleHTTP(req, res) {
         const matches = r.matches || 0;
         const pvpWins = r.pvpWins || 0;
         const storyCount = Object.values(r.storyCleared || {}).filter((v) => v > 0).length;
+        const towerCleared = Math.min(10, Math.max(0, Math.floor(r.towerCleared || 0)));
         const winRate = matches > 0 ? Math.round((wins / matches) * 100) : 0;
         return {
           nick,
@@ -595,11 +598,12 @@ async function handleHTTP(req, res) {
           matches,
           pvpWins,
           storyCount,
+          towerCleared,
           winRate,
           isAdmin: Boolean(s.isAdmin),
         };
       })
-      .sort((a, b) => b.wins - a.wins || b.pvpWins - a.pvpWins || b.storyCount - a.storyCount || a.matches - b.matches)
+      .sort((a, b) => b.wins - a.wins || b.towerCleared - a.towerCleared || b.pvpWins - a.pvpWins || b.storyCount - a.storyCount || a.matches - b.matches)
       .slice(0, 50);
     return jsonRes(res, 200, { rankings, totalUsers: Object.keys(db.accounts).length });
   }
