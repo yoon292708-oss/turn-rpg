@@ -2064,22 +2064,52 @@
     const b = state.battle;
     const view = state.battleView;
     if (!b || !view) return;
-    const { selectedUnit, pos, reachableSet, attackTargetMap, skillTargetMap, visualAt } = view;
+    const {
+      selectedUnit,
+      pos,
+      reachableSet,
+      attackTargetMap,
+      skillTargetMap,
+      moveAttackMap,
+      moveSkillMap,
+      visualAt,
+    } = view;
     const key = `${x},${y}`;
     const vis = visualAt.get(key);
 
     if (selectedUnit && pos) {
-      if (state.actionMode === 'attack' && attackTargetMap.has(key)) {
-        commitPlayerAction(selectedUnit.uid, pos, 'attack', attackTargetMap.get(key).uid);
-        return;
+      if (state.actionMode === 'attack') {
+        if (attackTargetMap.has(key)) {
+          commitPlayerAction(selectedUnit.uid, pos, 'attack', attackTargetMap.get(key).uid);
+          return;
+        }
+        if (moveAttackMap && moveAttackMap.has(key)) {
+          const entry = moveAttackMap.get(key);
+          commitPlayerAction(selectedUnit.uid, entry.dest, 'attack', entry.unit.uid);
+          return;
+        }
       }
-      if (state.actionMode === 'skill' && skillTargetMap.has(key)) {
-        commitPlayerAction(selectedUnit.uid, pos, 'skill', skillTargetMap.get(key).uid);
-        return;
+      if (state.actionMode === 'skill') {
+        if (skillTargetMap.has(key)) {
+          commitPlayerAction(selectedUnit.uid, pos, 'skill', skillTargetMap.get(key).uid);
+          return;
+        }
+        if (moveSkillMap && moveSkillMap.has(key)) {
+          const entry = moveSkillMap.get(key);
+          commitPlayerAction(selectedUnit.uid, entry.dest, 'skill', entry.unit.uid);
+          return;
+        }
       }
-      if (state.actionMode === 'extra_skill' && skillTargetMap.has(key)) {
-        commitPlayerAction(selectedUnit.uid, pos, 'extra_skill', skillTargetMap.get(key).uid);
-        return;
+      if (state.actionMode === 'extra_skill') {
+        if (skillTargetMap.has(key)) {
+          commitPlayerAction(selectedUnit.uid, pos, 'extra_skill', skillTargetMap.get(key).uid);
+          return;
+        }
+        if (moveSkillMap && moveSkillMap.has(key)) {
+          const entry = moveSkillMap.get(key);
+          commitPlayerAction(selectedUnit.uid, entry.dest, 'extra_skill', entry.unit.uid);
+          return;
+        }
       }
     }
 
@@ -2154,6 +2184,9 @@
     const skillAreaSet = new Set();
     const attackTargetMap = new Map();
     const skillTargetMap = new Map();
+    const moveAttackMap = new Map();
+    const moveSkillMap = new Map();
+    const enemyThreatSet = new Set();
 
     let attackTargets = [];
     let skillTargets = [];
@@ -2165,16 +2198,36 @@
     const extraReady = !!(selectedUnit && Engine.canUseExtraSkill(b, selectedUnit));
 
     if (selectedUnit && pos) {
-      for (const t of Engine.getReachable(b, selectedUnit)) {
+      const reachTiles = Engine.getReachable(b, selectedUnit);
+      for (const t of reachTiles) {
         reachableSet.add(`${t.x},${t.y}`);
       }
       attackTargets = Engine.getAttackTargets(b, selectedUnit, pos);
       for (const e of attackTargets) attackTargetMap.set(`${e.x},${e.y}`, e);
 
+      // Compute 1-click Move+Attack destinations for enemies reachable after walking
+      const orderedReach = [...reachTiles].sort((a, c) => Engine.dist(pos, a) - Engine.dist(pos, c));
+      for (const t of orderedReach) {
+        for (const e of Engine.getAttackTargets(b, selectedUnit, t)) {
+          const eKey = `${e.x},${e.y}`;
+          if (!attackTargetMap.has(eKey) && !moveAttackMap.has(eKey)) {
+            moveAttackMap.set(eKey, { unit: e, dest: t });
+          }
+        }
+      }
+
       if (skillReady) {
         skillTargets = Engine.getSkillTargets(b, selectedUnit, pos);
         if (state.actionMode === 'skill') {
           for (const e of skillTargets) skillTargetMap.set(`${e.x},${e.y}`, e);
+          for (const t of orderedReach) {
+            for (const e of Engine.getSkillTargets(b, selectedUnit, t)) {
+              const eKey = `${e.x},${e.y}`;
+              if (!skillTargetMap.has(eKey) && !moveSkillMap.has(eKey)) {
+                moveSkillMap.set(eKey, { unit: e, dest: t });
+              }
+            }
+          }
           for (const t of Engine.getSkillArea(b, selectedUnit, pos)) {
             skillAreaSet.add(`${t.x},${t.y}`);
           }
@@ -2184,8 +2237,32 @@
         extraTargets = Engine.getExtraSkillTargets(b, selectedUnit, pos);
         if (state.actionMode === 'extra_skill') {
           for (const e of extraTargets) skillTargetMap.set(`${e.x},${e.y}`, e);
+          for (const t of orderedReach) {
+            for (const e of Engine.getExtraSkillTargets(b, selectedUnit, t)) {
+              const eKey = `${e.x},${e.y}`;
+              if (!skillTargetMap.has(eKey) && !moveSkillMap.has(eKey)) {
+                moveSkillMap.set(eKey, { unit: e, dest: t });
+              }
+            }
+          }
           for (const t of Engine.getExtraSkillArea(b, selectedUnit, pos)) {
             skillAreaSet.add(`${t.x},${t.y}`);
+          }
+        }
+      }
+    }
+
+    // Show enemy next-turn attack threat tiles when inspecting an enemy unit
+    const inspTarget = Engine.findUnit(b, state.inspectedUnitUid);
+    if (inspTarget && inspTarget.side === 'enemy' && Engine.isAlive(inspTarget)) {
+      const eReach = Engine.getReachable(b, inspTarget);
+      const eRange = Engine.getEffectiveRange(b, inspTarget);
+      for (const rt of eReach) {
+        for (let gy = 0; gy < b.H; gy++) {
+          for (let gx = 0; gx < b.W; gx++) {
+            if (Engine.dist(rt, { x: gx, y: gy }) <= eRange) {
+              enemyThreatSet.add(`${gx},${gy}`);
+            }
           }
         }
       }
@@ -2207,8 +2284,8 @@
           extraRule.type === 'target'
             ? `보라색 테두리 적을 클릭해 [${extraSk.name}] 사용!`
             : `필드 스킬 범위를 확인하고 아래 [${extraSk.name} 발동!]을 누르세요`;
-      } else if (attackTargets.length > 0) {
-        hint = '파란 칸으로 이동하거나 빨간 테두리 적을 눌러 공격!';
+      } else if (attackTargets.length > 0 || moveAttackMap.size > 0) {
+        hint = '공격 가능한 적(⚔️)을 바로 클릭하거나 파란 칸으로 이동하세요!';
       } else {
         hint = '파란 칸을 눌러 이동 후 대기/공격하세요';
       }
@@ -2271,6 +2348,9 @@
       skillAreaSet,
       attackTargetMap,
       skillTargetMap,
+      moveAttackMap,
+      moveSkillMap,
+      enemyThreatSet,
       visualAt,
     };
 
@@ -2357,8 +2437,9 @@
     btnExtra.classList.toggle('hidden', !extraSk);
 
     if (b.turnSide === 'player' && !b.winner && selectedUnit && pos) {
+      const totalAtkCount = attackTargets.length + moveAttackMap.size;
       btnAtk.disabled = false;
-      btnAtk.textContent = attackTargets.length > 0 ? `⚔️ 공격 65% (${attackTargets.length})` : '⚔️ 공격 65%';
+      btnAtk.textContent = totalAtkCount > 0 ? `⚔️ 공격 65% (${totalAtkCount})` : '⚔️ 공격 65%';
       if (state.actionMode === 'attack') btnAtk.classList.add('active-mode');
 
       if (selectedUnit.skill) {
@@ -3615,9 +3696,17 @@
     Audio.click();
     const pos = state.previewPos || { x: unit.x, y: unit.y };
     const targets = Engine.getAttackTargets(b, unit, pos);
-    if (state.actionMode === 'attack' && targets.length === 1) {
-      commitPlayerAction(unit.uid, pos, 'attack', targets[0].uid);
-      return;
+    if (state.actionMode === 'attack') {
+      if (targets.length === 1) {
+        commitPlayerAction(unit.uid, pos, 'attack', targets[0].uid);
+        return;
+      }
+      const moveMap = state.battleView?.moveAttackMap;
+      if (targets.length === 0 && moveMap && moveMap.size === 1) {
+        const only = [...moveMap.values()][0];
+        commitPlayerAction(unit.uid, only.dest, 'attack', only.unit.uid);
+        return;
+      }
     }
     state.actionMode = 'attack';
     renderBattle();

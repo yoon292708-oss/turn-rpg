@@ -1223,6 +1223,48 @@ button {
   transition: opacity 0.2s;
 }
 
+.hud3d-unit.targetable-hud {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.hud3d-target-pill {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #ffffff;
+  text-shadow: 0 1px 2px #000;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  animation: pulseTargetPill 0.75s infinite alternate;
+  margin-bottom: 1px;
+}
+
+.hud3d-target-pill.hidden {
+  display: none;
+}
+
+.hud3d-target-pill.atk {
+  background: linear-gradient(180deg, #ef4444, #b91c1c);
+  border: 1px solid #fecaca;
+}
+
+.hud3d-target-pill.move-atk {
+  background: linear-gradient(180deg, #f97316, #c2410c);
+  border: 1px solid #fed7aa;
+}
+
+.hud3d-target-pill.skill,
+.hud3d-target-pill.move-skill {
+  background: linear-gradient(180deg, #a855f7, #7e22ce);
+  border: 1px solid #e9d5ff;
+}
+
+@keyframes pulseTargetPill {
+  from { transform: translateY(0) scale(0.96); }
+  to { transform: translateY(-2px) scale(1.06); }
+}
+
 .hud3d-unit.acted {
   opacity: 0.62;
 }

@@ -764,6 +764,110 @@
     return tex;
   }
 
+  const backdropCache = new Map();
+  function createBackdropTexture(themeId) {
+    if (backdropCache.has(themeId)) return backdropCache.get(themeId);
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    if (themeId === 'blossom_courtyard' || themeId === 'field_kaguya') {
+      grad.addColorStop(0, themeId === 'field_kaguya' ? '#2c0819' : '#18142c');
+      grad.addColorStop(0.55, themeId === 'field_kaguya' ? '#581533' : '#2d2346');
+      grad.addColorStop(1, '#120d19');
+    } else if (themeId === 'moonlight_temple' || themeId === 'field_selene') {
+      grad.addColorStop(0, '#090d22');
+      grad.addColorStop(0.55, themeId === 'field_selene' ? '#2a1a5e' : '#15204a');
+      grad.addColorStop(1, '#090c18');
+    } else if (themeId === 'obsidian_arena') {
+      grad.addColorStop(0, '#131622');
+      grad.addColorStop(0.6, '#262430');
+      grad.addColorStop(1, '#0d0e15');
+    } else {
+      grad.addColorStop(0, themeId === 'field_ares' ? '#2a080c' : '#17101c');
+      grad.addColorStop(0.6, themeId === 'field_ares' ? '#5e1418' : '#351c22');
+      grad.addColorStop(1, '#100b12');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    // Distant mountain layers
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.45)';
+    ctx.beginPath();
+    ctx.moveTo(0, 420);
+    ctx.lineTo(140, 240);
+    ctx.lineTo(310, 340);
+    ctx.lineTo(520, 195);
+    ctx.lineTo(740, 330);
+    ctx.lineTo(900, 225);
+    ctx.lineTo(1024, 340);
+    ctx.lineTo(1024, 512);
+    ctx.lineTo(0, 512);
+    ctx.closePath();
+    ctx.fill();
+
+    if (themeId === 'moonlight_temple' || themeId === 'field_selene') {
+      // Radiant moon & waterfall mist
+      ctx.fillStyle = 'rgba(224, 231, 255, 0.85)';
+      ctx.beginPath();
+      ctx.arc(760, 130, 56, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(129, 140, 248, 0.22)';
+      ctx.beginPath();
+      ctx.arc(760, 130, 92, 0, Math.PI * 2);
+      ctx.fill();
+      // Temple arches silhouette
+      ctx.fillStyle = '#0c1124';
+      ctx.fillRect(210, 260, 24, 252);
+      ctx.fillRect(390, 260, 24, 252);
+      ctx.fillRect(180, 250, 264, 24);
+      ctx.fillRect(195, 290, 234, 14);
+    } else if (themeId === 'blossom_courtyard' || themeId === 'field_kaguya') {
+      // Pagoda roof silhouettes & sakura blossoms
+      ctx.fillStyle = '#15101f';
+      ctx.fillRect(720, 230, 110, 282);
+      ctx.beginPath();
+      ctx.moveTo(680, 240);
+      ctx.lineTo(775, 185);
+      ctx.lineTo(870, 240);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = themeId === 'field_kaguya' ? 'rgba(244, 63, 94, 0.45)' : 'rgba(251, 146, 178, 0.42)';
+      for (let i = 0; i < 18; i++) {
+        ctx.beginPath();
+        ctx.arc(90 + (i % 6) * 44, 150 + Math.floor(i / 6) * 32, 34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Castle battlements & distant ember glow
+      ctx.fillStyle = '#0c0a12';
+      ctx.fillRect(110, 220, 90, 292);
+      ctx.fillRect(820, 200, 100, 312);
+      ctx.fillRect(200, 310, 620, 202);
+      for (let bx = 110; bx < 920; bx += 42) {
+        ctx.fillRect(bx, bx < 200 || bx > 810 ? 185 : 290, 22, 24);
+      }
+      ctx.fillStyle = themeId === 'obsidian_arena' ? 'rgba(251, 191, 36, 0.25)' : 'rgba(251, 113, 40, 0.28)';
+      ctx.beginPath();
+      ctx.arc(512, 330, 180, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Soft bottom vignette blending into 3D arena
+    const v = ctx.createLinearGradient(0, 300, 0, 512);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(8,10,16,0.92)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 300, 1024, 212);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    backdropCache.set(themeId, tex);
+    return tex;
+  }
+
   const TurnRpgArena3D = (() => {
     let mountEl = null;
     let overlayEl = null;
@@ -787,6 +891,8 @@
     const tileOverlays = [];
     const tileEdgeMeshes = [];
     let fieldCircle = null;
+    let backdropMesh = null;
+    const ambientMotes = [];
 
     // Animated unit records: uid -> { root, standeeGroup, spriteMesh, mat, shadow, ring, shieldMesh, ... }
     const unitViews = new Map();
@@ -876,6 +982,29 @@
     }
 
     function buildArenaGeometry() {
+      // 2.5D Painted Scenic Backdrop & Floating Ambient Particles
+      backdropMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(17.5, 8.8),
+        new THREE.MeshBasicMaterial({ map: createBackdropTexture('burning_citadel'), depthWrite: false })
+      );
+      backdropMesh.position.set(0, 2.75, -6.2);
+      backdropMesh.rotation.x = -0.22;
+      scene.add(backdropMesh);
+
+      const moteGeo = new THREE.SphereGeometry(0.036, 5, 5);
+      for (let i = 0; i < 24; i++) {
+        const mMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.6 });
+        const m = new THREE.Mesh(moteGeo, mMat);
+        m.position.set((Math.random() - 0.5) * 8.5, 0.2 + Math.random() * 3.4, (Math.random() - 0.5) * 9.0);
+        scene.add(m);
+        ambientMotes.push({
+          mesh: m,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: 0.25 + Math.random() * 0.45,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+
       // Sunken stone base platform & perimeter walls
       const baseTex = createTileTexture('#141824', '#10131e');
       const plinth = new THREE.Mesh(
@@ -945,7 +1074,7 @@
           slab.position.y = -TILE_H / 2;
           slab.receiveShadow = true;
           slab.castShadow = false;
-          slab.userData = { tileX: gx, tileY: gy };
+          slab.userData = { tileX: gx, tileY: gy, isSlab: true };
           tg.add(slab);
           clickTargets.push(slab);
 
@@ -1027,6 +1156,12 @@
         tileMeshes[i].material.needsUpdate = true;
       }
 
+      if (backdropMesh) {
+        backdropMesh.material.map = createBackdropTexture(currentTheme);
+        backdropMesh.material.needsUpdate = true;
+      }
+      ambientMotes.forEach((m) => m.mesh.material.color.setHex(pal.torch));
+
       if (currentTheme.startsWith('field_')) {
         fieldCircle.material.color.setHex(pal.torch);
         fieldCircle.material.opacity = 0.36;
@@ -1053,6 +1188,20 @@
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.022;
       rootGroup.add(ring);
+
+      // Rotating 3D target reticle when enemy can be attacked / targeted
+      const reticle = new THREE.Mesh(
+        new THREE.RingGeometry(0.45 * scale, 0.56 * scale, 6),
+        new THREE.MeshBasicMaterial({
+          color: 0xf87171,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0,
+        })
+      );
+      reticle.rotation.x = -Math.PI / 2;
+      reticle.position.y = 0.032;
+      rootGroup.add(reticle);
 
       // Soft contact shadow disc
       const shadow = new THREE.Mesh(
@@ -1108,11 +1257,11 @@
 
       // Invisible clickable hit cylinder around standing character
       const hitMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.44, 0.44, standeeH, 8),
+        new THREE.CylinderGeometry(0.46, 0.46, standeeH, 8),
         new THREE.MeshBasicMaterial({ visible: false })
       );
       hitMesh.position.y = standeeH * 0.5;
-      hitMesh.userData = { tileX: unit.x, tileY: unit.y };
+      hitMesh.userData = { tileX: unit.x, tileY: unit.y, isUnitHit: true, side: unit.side, uid: unit.uid };
       standeeGroup.add(hitMesh);
       clickTargets.push(hitMesh);
 
@@ -1133,6 +1282,7 @@
         mat,
         ring,
         ringMat,
+        reticle,
         shieldDome,
         gx: unit.x,
         gy: unit.y,
@@ -1179,6 +1329,9 @@
         skillAreaSet,
         attackTargetMap,
         skillTargetMap,
+        moveAttackMap,
+        moveSkillMap,
+        enemyThreatSet,
         actionMode,
       } = uiState;
 
@@ -1194,23 +1347,36 @@
 
           const isReach = reachableSet.has(key);
           const isTarget = actionMode === 'attack' && attackTargetMap.has(key);
+          const isMoveTarget = actionMode === 'attack' && moveAttackMap && moveAttackMap.has(key);
           const isSkillTarget = (actionMode === 'skill' || actionMode === 'extra_skill') && skillTargetMap.has(key);
+          const isMoveSkillTarget =
+            (actionMode === 'skill' || actionMode === 'extra_skill') && moveSkillMap && moveSkillMap.has(key);
           const isSkillArea = skillAreaSet.has(key);
+          const isThreat = enemyThreatSet && enemyThreatSet.has(key);
           const isSelected = !!(pos && pos.x === gx && pos.y === gy);
           const isOrigin = !!(movedInPreview && selectedUnit && selectedUnit.x === gx && selectedUnit.y === gy);
 
           if (isTarget) {
             ov.material.color.setHex(0xef4444);
-            ov.material.opacity = 0.56;
+            ov.material.opacity = 0.62;
+          } else if (isMoveTarget) {
+            ov.material.color.setHex(0xf97316);
+            ov.material.opacity = 0.5;
           } else if (isSkillTarget) {
             ov.material.color.setHex(0xc084fc);
-            ov.material.opacity = 0.6;
+            ov.material.opacity = 0.64;
+          } else if (isMoveSkillTarget) {
+            ov.material.color.setHex(0xa855f7);
+            ov.material.opacity = 0.46;
           } else if (isSkillArea) {
             ov.material.color.setHex(0x9333ea);
-            ov.material.opacity = 0.32;
+            ov.material.opacity = 0.34;
           } else if (isReach) {
             ov.material.color.setHex(0x2563eb);
             ov.material.opacity = 0.42;
+          } else if (isThreat) {
+            ov.material.color.setHex(0xdc2626);
+            ov.material.opacity = 0.2;
           } else if (isOrigin) {
             ov.material.color.setHex(0xfacc15);
             ov.material.opacity = 0.2;
@@ -1218,10 +1384,16 @@
             ov.material.opacity = 0;
           }
 
-          edges.n.material.opacity = isReach && !reachableSet.has(`${gx},${gy - 1}`) ? 0.95 : isSelected ? 0.9 : 0;
-          edges.s.material.opacity = isReach && !reachableSet.has(`${gx},${gy + 1}`) ? 0.95 : isSelected ? 0.9 : 0;
-          edges.w.material.opacity = isReach && !reachableSet.has(`${gx - 1},${gy}`) ? 0.95 : isSelected ? 0.9 : 0;
-          edges.e.material.opacity = isReach && !reachableSet.has(`${gx + 1},${gy}`) ? 0.95 : isSelected ? 0.9 : 0;
+          const edgeColor = isThreat && !isReach ? 0xf87171 : 0xfde68a;
+          edges.n.material.color.setHex(edgeColor);
+          edges.s.material.color.setHex(edgeColor);
+          edges.w.material.color.setHex(edgeColor);
+          edges.e.material.color.setHex(edgeColor);
+
+          edges.n.material.opacity = isReach && !reachableSet.has(`${gx},${gy - 1}`) ? 0.95 : isSelected ? 0.9 : isThreat && !enemyThreatSet.has(`${gx},${gy - 1}`) ? 0.55 : 0;
+          edges.s.material.opacity = isReach && !reachableSet.has(`${gx},${gy + 1}`) ? 0.95 : isSelected ? 0.9 : isThreat && !enemyThreatSet.has(`${gx},${gy + 1}`) ? 0.55 : 0;
+          edges.w.material.opacity = isReach && !reachableSet.has(`${gx - 1},${gy}`) ? 0.95 : isSelected ? 0.9 : isThreat && !enemyThreatSet.has(`${gx - 1},${gy}`) ? 0.55 : 0;
+          edges.e.material.opacity = isReach && !reachableSet.has(`${gx + 1},${gy}`) ? 0.95 : isSelected ? 0.9 : isThreat && !enemyThreatSet.has(`${gx + 1},${gy}`) ? 0.55 : 0;
         }
       }
 
@@ -1257,12 +1429,33 @@
         }
 
         const isSel = !!(selectedUnit && selectedUnit.uid === u.uid);
+        const uKey = `${visualTile.x},${visualTile.y}`;
+        let targetKind = null;
+        if (u.side === 'enemy') {
+          if (actionMode === 'attack') {
+            if (attackTargetMap.has(uKey)) targetKind = 'attack';
+            else if (moveAttackMap && moveAttackMap.has(uKey)) targetKind = 'move_attack';
+          } else if (actionMode === 'skill' || actionMode === 'extra_skill') {
+            if (skillTargetMap.has(uKey)) targetKind = 'skill';
+            else if (moveSkillMap && moveSkillMap.has(uKey)) targetKind = 'move_skill';
+          }
+        }
         uv.ringMat.color.setHex(isSel ? 0xfacc15 : u.side === 'player' ? 0x3b82f6 : 0xef4444);
         uv.ringMat.opacity = isSel ? 0.98 : 0.8;
+        if (uv.reticle) {
+          uv.reticle.material.opacity = targetKind ? 0.95 : 0;
+          uv.reticle.material.color.setHex(
+            targetKind === 'attack'
+              ? 0xef4444
+              : targetKind === 'move_attack'
+                ? 0xf97316
+                : 0xc084fc
+          );
+        }
         uv.shieldDome.visible = u.shield > 0;
         uv.mat.opacity = u.acted ? 0.68 : 1.0;
 
-        ensureHudDom(uv, isSel);
+        ensureHudDom(uv, isSel, targetKind);
       }
 
       // Clean dead HUD cards immediately if unit marked KO
@@ -1294,21 +1487,44 @@
       }
     }
 
-    function ensureHudDom(uv, isSel) {
+    function ensureHudDom(uv, isSel, targetKind) {
       let el = hudDomMap.get(uv.uid);
       if (!el) {
         el = document.createElement('div');
         el.className = `hud3d-unit ${uv.side === 'player' ? 'ally' : 'enemy'}`;
         el.innerHTML = `
+          <div class="hud3d-target-pill"></div>
           <div class="hud3d-badges"></div>
           <div class="hud3d-name"></div>
           <div class="hud3d-bar-wrap"><div class="hud3d-bar-fill"></div></div>
         `;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (onTileClickCb) onTileClickCb(uv.gx, uv.gy);
+        });
         overlayEl.appendChild(el);
         hudDomMap.set(uv.uid, el);
       }
       el.classList.toggle('selected', isSel);
       el.classList.toggle('acted', !!uv.unit.acted);
+      el.classList.toggle('targetable-hud', !!targetKind);
+      const pill = el.querySelector('.hud3d-target-pill');
+      if (targetKind === 'attack') {
+        pill.textContent = '⚔️ 공격';
+        pill.className = 'hud3d-target-pill atk';
+      } else if (targetKind === 'move_attack') {
+        pill.textContent = '⚔️ 이동공격';
+        pill.className = 'hud3d-target-pill move-atk';
+      } else if (targetKind === 'skill') {
+        pill.textContent = '✨ 스킬';
+        pill.className = 'hud3d-target-pill skill';
+      } else if (targetKind === 'move_skill') {
+        pill.textContent = '✨ 이동스킬';
+        pill.className = 'hud3d-target-pill move-skill';
+      } else {
+        pill.textContent = '';
+        pill.className = 'hud3d-target-pill hidden';
+      }
       el.querySelector('.hud3d-name').textContent = uv.unit.name;
       const pct = Math.max(0, Math.min(100, Math.round((uv.unit.hp / uv.unit.maxHp) * 100)));
       el.querySelector('.hud3d-bar-fill').style.width = `${pct}%`;
@@ -1410,70 +1626,86 @@
 
     function triggerEvents(events = [], battle) {
       if (!ready || !battle) return;
-      for (const ev of events) {
-        if (ev.type === 'attack' && ev.sourceUid && ev.targetUid) {
-          const srcView = unitViews.get(ev.sourceUid);
-          const dstView = unitViews.get(ev.targetUid);
-          const srcUnit = battle.player.find((u) => u.uid === ev.sourceUid) || battle.enemy.find((u) => u.uid === ev.sourceUid);
-          if (srcView && dstView) {
-            const dx = dstView.vx - srcView.vx;
-            const dz = dstView.vz - srcView.vz;
-            if (Math.abs(dx) > 0.05) srcView.facingDir = dx > 0 ? 1 : -1;
-            const isMelee = srcUnit && srcUnit.range === 1;
-            const col = ev.skill ? 0xc084fc : srcView.side === 'player' ? 0xfef08a : 0xf87171;
-            if (isMelee) {
-              srcView.lunge = { tx: dstView.vx, tz: dstView.vz, t: 0, dur: 0.3 };
-              const ang = Math.atan2(dz, dx);
-              setTimeout(() => {
-                if (ready) spawnSlashArc(dstView.vx, dstView.vz, -ang, col);
-              }, 90);
-            } else {
-              srcView.castPopT = 0.24;
-              spawnProjectile(srcView.vx, srcView.vz, dstView.vx, dstView.vz, col, ev.hit !== false);
+      const moveEv = events.find((e) => e.type === 'move');
+      const walkDelayMs = moveEv
+        ? Math.min(340, (Math.abs(moveEv.to.x - moveEv.from.x) + Math.abs(moveEv.to.y - moveEv.from.y)) * 120)
+        : 0;
+
+      const runCombatFx = () => {
+        if (!ready) return;
+        for (const ev of events) {
+          if (ev.type === 'attack' && ev.sourceUid && ev.targetUid) {
+            const srcView = unitViews.get(ev.sourceUid);
+            const dstView = unitViews.get(ev.targetUid);
+            const srcUnit =
+              battle.player.find((u) => u.uid === ev.sourceUid) ||
+              battle.enemy.find((u) => u.uid === ev.sourceUid);
+            if (srcView && dstView) {
+              const dx = dstView.vx - srcView.vx;
+              const dz = dstView.vz - srcView.vz;
+              if (Math.abs(dx) > 0.05) srcView.facingDir = dx > 0 ? 1 : -1;
+              const isMelee = srcUnit && srcUnit.range === 1;
+              const col = ev.skill ? 0xc084fc : srcView.side === 'player' ? 0xfef08a : 0xf87171;
+              if (isMelee) {
+                srcView.lunge = { tx: dstView.vx, tz: dstView.vz, t: 0, dur: 0.3 };
+                const ang = Math.atan2(dz, dx);
+                setTimeout(() => {
+                  if (ready) spawnSlashArc(dstView.vx, dstView.vz, -ang, col);
+                }, 90);
+              } else {
+                srcView.castPopT = 0.24;
+                spawnProjectile(srcView.vx, srcView.vz, dstView.vx, dstView.vz, col, ev.hit !== false);
+              }
+            }
+          }
+
+          if (ev.type === 'row_beam') spawnBeam(ev.y, 'row', 0xfb923c);
+          if (ev.type === 'col_beam') spawnBeam(ev.x, 'col', 0x60a5fa);
+
+          if (ev.type === 'aoe' || ev.type === 'field') {
+            const wx = boardX(ev.x ?? 2);
+            const wz = boardZ(ev.y ?? 2);
+            const col = ev.fieldId === 'field_ares' ? 0xef4444 : ev.fieldId === 'field_selene' ? 0xa78bfa : 0xf43f5e;
+            spawnShockwave(wx, wz, col, ev.type === 'field' ? 3.5 : 2.5);
+            spawnBurst(wx, 0.5, wz, col, 24);
+            shakeMag = Math.max(shakeMag, ev.type === 'field' ? 0.22 : 0.14);
+          }
+
+          if (ev.type === 'heal_wave') {
+            const wx = boardX(ev.x ?? 2);
+            const wz = boardZ(ev.y ?? 2);
+            spawnShockwave(wx, wz, 0x4ade80, 2.2);
+            spawnBurst(wx, 0.4, wz, 0x86efac, 16);
+          }
+
+          if (ev.targetUid) {
+            const tv = unitViews.get(ev.targetUid);
+            if (tv) {
+              if (ev.type === 'damage') {
+                tv.flashT = 0.16;
+                tv.recoil = { dx: 0, dz: tv.side === 'enemy' ? -0.22 : 0.22, t: 0, dur: 0.22 };
+                spawnBurst(tv.vx, 0.65, tv.vz, 0xfca5a5, 10);
+                spawnFloatText(tv.vx, tv.standeeH + 0.15, tv.vz, `-${ev.amount}`, 'dmg');
+                shakeMag = Math.max(shakeMag, ev.amount >= 50 ? 0.16 : 0.08);
+              } else if (ev.type === 'miss') {
+                tv.dodge = { dx: tv.side === 'enemy' ? 0.34 : -0.34, dz: 0, t: 0, dur: 0.28 };
+                spawnFloatText(tv.vx, tv.standeeH + 0.15, tv.vz, 'MISS!', 'miss');
+              } else if (ev.type === 'heal') {
+                spawnBurst(tv.vx, 0.5, tv.vz, 0x4ade80, 10);
+                spawnFloatText(tv.vx, tv.standeeH + 0.15, tv.vz, `+${ev.amount}`, 'heal');
+              } else if (ev.type === 'shield') {
+                spawnBurst(tv.vx, 0.6, tv.vz, 0x60a5fa, 10);
+                spawnFloatText(tv.vx, tv.standeeH + 0.15, tv.vz, `🛡️+${ev.amount}`, 'shield');
+              }
             }
           }
         }
+      };
 
-        if (ev.type === 'row_beam') spawnBeam(ev.y, 'row', 0xfb923c);
-        if (ev.type === 'col_beam') spawnBeam(ev.x, 'col', 0x60a5fa);
-
-        if (ev.type === 'aoe' || ev.type === 'field') {
-          const wx = boardX(ev.x ?? 2);
-          const wz = boardZ(ev.y ?? 2);
-          const col = ev.fieldId === 'field_ares' ? 0xef4444 : ev.fieldId === 'field_selene' ? 0xa78bfa : 0xf43f5e;
-          spawnShockwave(wx, wz, col, ev.type === 'field' ? 3.5 : 2.5);
-          spawnBurst(wx, 0.5, wz, col, 24);
-          shakeMag = Math.max(shakeMag, ev.type === 'field' ? 0.22 : 0.14);
-        }
-
-        if (ev.type === 'heal_wave') {
-          const wx = boardX(ev.x ?? 2);
-          const wz = boardZ(ev.y ?? 2);
-          spawnShockwave(wx, wz, 0x4ade80, 2.2);
-          spawnBurst(wx, 0.4, wz, 0x86efac, 16);
-        }
-
-        if (ev.targetUid) {
-          const tv = unitViews.get(ev.targetUid);
-          if (tv) {
-            if (ev.type === 'damage') {
-              tv.flashT = 0.16;
-              tv.recoil = { dx: 0, dz: tv.side === 'enemy' ? -0.22 : 0.22, t: 0, dur: 0.22 };
-              spawnBurst(tv.vx, 0.65, tv.vz, 0xfca5a5, 10);
-              spawnFloatText(tv.vx, tv.standeeH + 0.15, tv.vz, `-${ev.amount}`, 'dmg');
-              shakeMag = Math.max(shakeMag, ev.amount >= 50 ? 0.16 : 0.08);
-            } else if (ev.type === 'miss') {
-              tv.dodge = { dx: tv.side === 'enemy' ? 0.34 : -0.34, dz: 0, t: 0, dur: 0.28 };
-              spawnFloatText(tv.vx, tv.standeeH + 0.15, tv.vz, 'MISS!', 'miss');
-            } else if (ev.type === 'heal') {
-              spawnBurst(tv.vx, 0.5, tv.vz, 0x4ade80, 10);
-              spawnFloatText(tv.vx, tv.standeeH + 0.15, tv.vz, `+${ev.amount}`, 'heal');
-            } else if (ev.type === 'shield') {
-              spawnBurst(tv.vx, 0.6, tv.vz, 0x60a5fa, 10);
-              spawnFloatText(tv.vx, tv.standeeH + 0.15, tv.vz, `🛡️+${ev.amount}`, 'shield');
-            }
-          }
-        }
+      if (walkDelayMs > 0) {
+        setTimeout(runCombatFx, walkDelayMs);
+      } else {
+        runCombatFx();
       }
     }
 
@@ -1485,9 +1717,35 @@
         pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, camera);
         const hits = raycaster.intersectObjects(clickTargets, false);
+        const ui = latestState?.uiState;
+        const isEnemyTargetTile = (tx, ty) => {
+          if (!ui) return false;
+          const k = `${tx},${ty}`;
+          if (ui.actionMode === 'attack') {
+            return ui.attackTargetMap?.has(k) || ui.moveAttackMap?.has(k);
+          }
+          return ui.skillTargetMap?.has(k) || ui.moveSkillMap?.has(k);
+        };
+
+        // 1) Targetable enemy hitbox always wins over friendly units blocking camera ray
         for (const h of hits) {
-          if (h.object.userData && typeof h.object.userData.tileX === 'number') {
-            return { x: h.object.userData.tileX, y: h.object.userData.tileY };
+          const ud = h.object.userData;
+          if (ud && typeof ud.tileX === 'number' && isEnemyTargetTile(ud.tileX, ud.tileY)) {
+            return { x: ud.tileX, y: ud.tileY };
+          }
+        }
+        // 2) Walkable / ground floor tile slab beats front tall friendly hitboxes blocking behind tiles
+        for (const h of hits) {
+          const ud = h.object.userData;
+          if (ud && ud.isSlab && typeof ud.tileX === 'number') {
+            return { x: ud.tileX, y: ud.tileY };
+          }
+        }
+        // 3) Fallback to unit body hitbox
+        for (const h of hits) {
+          const ud = h.object.userData;
+          if (ud && typeof ud.tileX === 'number') {
+            return { x: ud.tileX, y: ud.tileY };
           }
         }
         return null;
@@ -1559,6 +1817,15 @@
       if (fieldCircle && fieldCircle.material.opacity > 0) {
         fieldCircle.rotation.z += dt * 0.45;
       }
+
+      ambientMotes.forEach((m, idx) => {
+        m.mesh.position.y += m.vy * dt;
+        m.mesh.position.x += Math.sin(timeSec * 1.4 + m.phase + idx) * 0.16 * dt;
+        if (m.mesh.position.y > 3.8) {
+          m.mesh.position.y = 0.18;
+          m.mesh.position.x = (Math.random() - 0.5) * 8.5;
+        }
+      });
 
       // Camera shake decay
       if (shakeMag > 0.002) {
@@ -1676,6 +1943,11 @@
         uv.root.position.set(uv.vx + offX, 0, uv.vz + offZ);
         uv.standeeGroup.position.y = hopY;
         uv.standeeGroup.rotation.z = tiltZ;
+        if (uv.reticle && uv.reticle.material.opacity > 0) {
+          uv.reticle.rotation.z += dt * 2.4;
+          const rp = 1 + Math.sin(timeSec * 6) * 0.08;
+          uv.reticle.scale.set(rp, rp, 1);
+        }
 
         // Project 3D head position to HUD overlay
         const hudEl = hudDomMap.get(uid);
