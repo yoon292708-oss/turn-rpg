@@ -1435,7 +1435,7 @@
         <div class="story-dialogue-box">
           <div style="font-weight:800;color:#f3f4f6;">💎 수퍼테라(Super Tera)를 향한 싸움</div>
           <div>모든 캐릭터와 보스들이 궁극의 힘 <strong>[수퍼테라]</strong>를 얻기 위해 격돌합니다! (제6화까지 공개 · <strong>TO BE CONTINUED</strong>)</div>
-          <div><span style="color:var(--gold);font-weight:700;">스테이지 승리 기본 +1 T</span> · <strong>각 화는 1번 깨면 재도전할 수 없습니다.</strong> (${clearedCount}/${Data.STORY_STAGES.length} 완료)</div>
+          <div><span style="color:var(--gold);font-weight:700;">일반 스테이지 +1 T</span> (보스전은 전용 캐릭터만 지급 · T 없음) · <strong>각 화는 1번 깨면 재도전할 수 없습니다.</strong> (${clearedCount}/${Data.STORY_STAGES.length} 완료)</div>
         </div>
       `;
 
@@ -1604,7 +1604,7 @@
         return `<div class="list-item">
           <div class="list-item-col">
             <div class="list-title">${b.emoji} ${b.name} <span style="font-size:0.75rem;color:var(--muted);">[${b.difficulty}]</span></div>
-            <div class="list-sub">기본: <strong style="color:var(--gold)">+${b.rewardT} T</strong> · 특별보상: ${b.specialDesc} ${ownedSpecial ? '(보유중→중복 +1 T)' : ''}<br/>처치 ${clears}회 · ${b.desc}</div>
+            <div class="list-sub">보상: <strong style="color:#d1d5db;">T 보상 없음</strong> · ${b.specialDesc} ${ownedSpecial ? '(이미 보유중)' : ''}<br/>처치 ${clears}회 · ${b.desc}</div>
           </div>
           <button class="btn-gray" data-boss="${b.id}" style="padding:8px 14px;">토벌</button>
         </div>`;
@@ -3808,8 +3808,10 @@
         if (!rec.storyCleared) rec.storyCleared = {};
         if (!alreadyStoryCleared) {
           rec.storyCleared[b.storyStage.id] = 1;
-          gainedT = b.rewardT || 1;
+          gainedT = typeof b.rewardT === 'number' ? b.rewardT : 1;
         }
+      } else if (b.mode === 'boss') {
+        gainedT = 0;
       } else if (b.mode === 'tower' && b.towerFloor) {
         const prevTower = rec.towerCleared || 0;
         const firstFloorClear = b.towerFloor.floor > prevTower;
@@ -3831,7 +3833,7 @@
           gainedT = b.towerFloor.repeatRewardT || 1;
         }
       } else {
-        gainedT = b.rewardT || 1;
+        gainedT = typeof b.rewardT === 'number' ? b.rewardT : 1;
       }
 
       const bossId = b.bossId || (b.mode === 'boss' ? b.opponentId : null);
@@ -3840,18 +3842,13 @@
         rec.bossCleared[bossId] = (rec.bossCleared[bossId] || 0) + 1;
         const bossInfo = Data.BOSSES.find((x) => x.id === bossId);
         if (bossInfo) {
-          if (bossInfo.bonusT) {
-            gainedT += bossInfo.bonusT;
-            bonusLines.push(`🎁 보스 특별보상: +${bossInfo.bonusT} T`);
-          }
           if (bossInfo.specialCharId) {
             const hero = Data.CHAR_MAP[bossInfo.specialCharId];
             if (!(state.save.owned[bossInfo.specialCharId] > 0)) {
               state.save.owned[bossInfo.specialCharId] = 1;
-              if (hero) bonusLines.push(`✨ 특별 캐릭터 해금: ${hero.emoji} ${hero.name}`);
+              if (hero) bonusLines.push(`✨ 보스 전용 캐릭터 해금: ${hero.emoji} ${hero.name}`);
             } else {
-              gainedT += 1;
-              if (hero) bonusLines.push(`♻️ ${hero.emoji} ${hero.name} 보유중 (중복 +1 T)`);
+              if (hero) bonusLines.push(`♻️ ${hero.emoji} ${hero.name} 이미 보유중 (T 보상 없음)`);
             }
           }
         }
@@ -3912,7 +3909,11 @@
             <div class="list-title">${b.opponentName} 상대 (${b.round}라운드)</div>
             ${
               b.winner === 'player'
-                ? `<div style="color:var(--gold);font-weight:900;font-size:1.1rem;">총 +${gainedT} T 획득!</div>${bonusHtml}`
+                ? `${
+                    gainedT > 0
+                      ? `<div style="color:var(--gold);font-weight:900;font-size:1.1rem;">총 +${gainedT} T 획득!</div>`
+                      : `<div style="color:#d1d5db;font-weight:800;font-size:0.98rem;">승리! (보스 T 보상 없음)</div>`
+                  }${bonusHtml}`
                 : `<div class="list-sub">덱 조합이나 이동 동선, 사거리·스킬 타이밍을 바꿔 다시 도전해보세요!</div>`
             }
           </div>
