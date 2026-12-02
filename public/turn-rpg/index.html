@@ -241,8 +241,10 @@
         <!-- Active Field Magic Banner -->
         <div id="battle-field-banner" class="field-banner hidden"></div>
 
-        <!-- 5x6 SRPG Courtyard Grid Board -->
+        <!-- 5x6 SRPG Courtyard Grid Board (3D Primary + 2D Fallback) -->
         <div id="board-shell" class="board-shell">
+          <div id="arena3d-mount" class="arena3d-mount hidden"></div>
+          <div id="arena3d-overlay" class="arena3d-overlay hidden" aria-hidden="true"></div>
           <canvas id="arena-bg-canvas" class="arena-bg-canvas" aria-hidden="true"></canvas>
           <div id="battle-grid" class="battle-grid" aria-label="전투 보드"></div>
           <canvas id="vfx-canvas" class="vfx-canvas" aria-hidden="true"></canvas>
@@ -302,9 +304,11 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
   <script src="data.js"></script>
   <script src="engine.js"></script>
   <script src="audio.js"></script>
+  <script src="arena3d.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

@@ -1944,6 +1944,20 @@
 
     autoSelectReadyUnit();
     showScreen('battle');
+    const mount3d = $('arena3d-mount');
+    const overlay3d = $('arena3d-overlay');
+    const use3d =
+      mount3d &&
+      overlay3d &&
+      window.TurnRpgArena3D &&
+      window.TurnRpgArena3D.init(mount3d, overlay3d, handleBoardTileClick);
+    if (use3d) {
+      mount3d.classList.remove('hidden');
+      overlay3d.classList.remove('hidden');
+      window.TurnRpgArena3D.clearUnits();
+      window.TurnRpgArena3D.handleResize();
+      window.TurnRpgArena3D.startLoop();
+    }
     renderBattle();
 
     if (b.turnSide === 'enemy' && b.mode !== 'pvp') {
@@ -2046,13 +2060,63 @@
     `;
   }
 
+  function handleBoardTileClick(x, y) {
+    const b = state.battle;
+    const view = state.battleView;
+    if (!b || !view) return;
+    const { selectedUnit, pos, reachableSet, attackTargetMap, skillTargetMap, visualAt } = view;
+    const key = `${x},${y}`;
+    const vis = visualAt.get(key);
+
+    if (selectedUnit && pos) {
+      if (state.actionMode === 'attack' && attackTargetMap.has(key)) {
+        commitPlayerAction(selectedUnit.uid, pos, 'attack', attackTargetMap.get(key).uid);
+        return;
+      }
+      if (state.actionMode === 'skill' && skillTargetMap.has(key)) {
+        commitPlayerAction(selectedUnit.uid, pos, 'skill', skillTargetMap.get(key).uid);
+        return;
+      }
+      if (state.actionMode === 'extra_skill' && skillTargetMap.has(key)) {
+        commitPlayerAction(selectedUnit.uid, pos, 'extra_skill', skillTargetMap.get(key).uid);
+        return;
+      }
+    }
+
+    if (vis && vis.unit.side === 'enemy') {
+      Audio.click();
+      state.inspectedUnitUid = vis.unit.uid;
+      renderBattle();
+      return;
+    }
+
+    if (vis && vis.unit.side === 'player' && (!selectedUnit || vis.unit.uid !== selectedUnit.uid)) {
+      Audio.click();
+      if (b.turnSide === 'player' && !b.winner && !vis.unit.acted) {
+        selectPlayerUnit(vis.unit);
+      } else {
+        state.inspectedUnitUid = vis.unit.uid;
+      }
+      renderBattle();
+      return;
+    }
+
+    if (selectedUnit && reachableSet.has(key)) {
+      Audio.click();
+      state.previewPos = { x, y };
+      state.inspectedUnitUid = selectedUnit.uid;
+      renderBattle();
+    }
+  }
+
   function renderBattle() {
     const b = state.battle;
     if (!b) return;
+    const is3d = !!(window.TurnRpgArena3D && window.TurnRpgArena3D.isReady());
 
     $('battle-round').textContent = `라운드 ${b.round}`;
     $('battle-map-label').textContent = b.field ? `${b.field.icon} ${b.field.name}` : `${b.mapIcon} ${b.mapName}`;
-    $('board-shell').className = `board-shell map-${b.field ? b.field.fieldId : b.mapId}`;
+    $('board-shell').className = `board-shell map-${b.field ? b.field.fieldId : b.mapId}${is3d ? ' mode-3d' : ''}`;
 
     const fieldBanner = $('battle-field-banner');
     if (b.field) {
@@ -2199,109 +2263,79 @@
       }
     }
 
-    // 5x6 Grid
-    const gridEl = $('battle-grid');
-    const cells = [];
-    for (let y = 0; y < b.H; y++) {
-      for (let x = 0; x < b.W; x++) {
-        const key = `${x},${y}`;
-        const tile = Engine.getTerrain(b, x, y);
-        const vis = visualAt.get(key);
-        const isTarget = state.actionMode === 'attack' && attackTargetMap.has(key);
-        const isSkillTarget =
-          (state.actionMode === 'skill' || state.actionMode === 'extra_skill') && skillTargetMap.has(key);
-        const isOriginGhost = movedInPreview && selectedUnit.x === x && selectedUnit.y === y;
-        const isSelectedCell = !!(pos && pos.x === x && pos.y === y);
+    state.battleView = {
+      selectedUnit,
+      pos,
+      movedInPreview,
+      reachableSet,
+      skillAreaSet,
+      attackTargetMap,
+      skillTargetMap,
+      visualAt,
+    };
 
-        const isReach = reachableSet.has(key);
-        const edgeN = isReach && !reachableSet.has(`${x},${y - 1}`);
-        const edgeS = isReach && !reachableSet.has(`${x},${y + 1}`);
-        const edgeW = isReach && !reachableSet.has(`${x - 1},${y}`);
-        const edgeE = isReach && !reachableSet.has(`${x + 1},${y}`);
-
-        const cls = [
-          'grid-cell',
-          `tile-${tile}`,
-          (x + y) % 2 === 1 ? 'alt' : '',
-          y === 2 ? 'mid-line-top' : '',
-          isReach ? 'reachable' : '',
-          edgeN ? 'edge-n' : '',
-          edgeS ? 'edge-s' : '',
-          edgeW ? 'edge-w' : '',
-          edgeE ? 'edge-e' : '',
-          skillAreaSet.has(key) ? 'skill-range' : '',
-          isTarget ? 'targetable' : '',
-          isSkillTarget ? 'skill-target' : '',
-          isOriginGhost ? 'origin-ghost' : '',
-          isSelectedCell ? 'selected-cell' : '',
-          vis ? 'has-unit' : '',
-        ]
-          .filter(Boolean)
-          .join(' ');
-
-        let inner = '';
-        if (vis) {
-          const selTok = !!(selectedUnit && vis.unit.uid === selectedUnit.uid);
-          inner = renderUnitToken(vis.unit, selTok, vis.preview);
-        }
-        cells.push(`<div class="${cls}" data-x="${x}" data-y="${y}">${inner}</div>`);
-      }
-    }
-    gridEl.innerHTML = cells.join('');
-
-    // Wire grid cell clicks
-    gridEl.querySelectorAll('.grid-cell').forEach((cell) => {
-      cell.addEventListener('click', () => {
-        const x = Number(cell.dataset.x);
-        const y = Number(cell.dataset.y);
-        const key = `${x},${y}`;
-        const vis = visualAt.get(key);
-
-        // 1) Target click (attack or targeted skill)
-        if (selectedUnit && pos) {
-          if (state.actionMode === 'attack' && attackTargetMap.has(key)) {
-            commitPlayerAction(selectedUnit.uid, pos, 'attack', attackTargetMap.get(key).uid);
-            return;
-          }
-          if (state.actionMode === 'skill' && skillTargetMap.has(key)) {
-            commitPlayerAction(selectedUnit.uid, pos, 'skill', skillTargetMap.get(key).uid);
-            return;
-          }
-          if (state.actionMode === 'extra_skill' && skillTargetMap.has(key)) {
-            commitPlayerAction(selectedUnit.uid, pos, 'extra_skill', skillTargetMap.get(key).uid);
-            return;
-          }
-        }
-
-        // 2) Enemy inspection
-        if (vis && vis.unit.side === 'enemy') {
-          Audio.click();
-          state.inspectedUnitUid = vis.unit.uid;
-          renderBattle();
-          return;
-        }
-
-        // 3) Clicking another ready ally switches selection
-        if (vis && vis.unit.side === 'player' && (!selectedUnit || vis.unit.uid !== selectedUnit.uid)) {
-          Audio.click();
-          if (b.turnSide === 'player' && !b.winner && !vis.unit.acted) {
-            selectPlayerUnit(vis.unit);
-          } else {
-            state.inspectedUnitUid = vis.unit.uid;
-          }
-          renderBattle();
-          return;
-        }
-
-        // 4) Reachable tile click -> move preview
-        if (selectedUnit && reachableSet.has(key)) {
-          Audio.click();
-          state.previewPos = { x, y };
-          state.inspectedUnitUid = selectedUnit.uid;
-          renderBattle();
-        }
+    if (is3d) {
+      window.TurnRpgArena3D.sync(b, {
+        ...state.battleView,
+        actionMode: state.actionMode,
       });
-    });
+    } else {
+      // 5x6 2D Fallback Grid
+      const gridEl = $('battle-grid');
+      const cells = [];
+      for (let y = 0; y < b.H; y++) {
+        for (let x = 0; x < b.W; x++) {
+          const key = `${x},${y}`;
+          const tile = Engine.getTerrain(b, x, y);
+          const vis = visualAt.get(key);
+          const isTarget = state.actionMode === 'attack' && attackTargetMap.has(key);
+          const isSkillTarget =
+            (state.actionMode === 'skill' || state.actionMode === 'extra_skill') && skillTargetMap.has(key);
+          const isOriginGhost = movedInPreview && selectedUnit.x === x && selectedUnit.y === y;
+          const isSelectedCell = !!(pos && pos.x === x && pos.y === y);
+
+          const isReach = reachableSet.has(key);
+          const edgeN = isReach && !reachableSet.has(`${x},${y - 1}`);
+          const edgeS = isReach && !reachableSet.has(`${x},${y + 1}`);
+          const edgeW = isReach && !reachableSet.has(`${x - 1},${y}`);
+          const edgeE = isReach && !reachableSet.has(`${x + 1},${y}`);
+
+          const cls = [
+            'grid-cell',
+            `tile-${tile}`,
+            (x + y) % 2 === 1 ? 'alt' : '',
+            y === 2 ? 'mid-line-top' : '',
+            isReach ? 'reachable' : '',
+            edgeN ? 'edge-n' : '',
+            edgeS ? 'edge-s' : '',
+            edgeW ? 'edge-w' : '',
+            edgeE ? 'edge-e' : '',
+            skillAreaSet.has(key) ? 'skill-range' : '',
+            isTarget ? 'targetable' : '',
+            isSkillTarget ? 'skill-target' : '',
+            isOriginGhost ? 'origin-ghost' : '',
+            isSelectedCell ? 'selected-cell' : '',
+            vis ? 'has-unit' : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+
+          let inner = '';
+          if (vis) {
+            const selTok = !!(selectedUnit && vis.unit.uid === selectedUnit.uid);
+            inner = renderUnitToken(vis.unit, selTok, vis.preview);
+          }
+          cells.push(`<div class="${cls}" data-x="${x}" data-y="${y}">${inner}</div>`);
+        }
+      }
+      gridEl.innerHTML = cells.join('');
+
+      gridEl.querySelectorAll('.grid-cell').forEach((cell) => {
+        cell.addEventListener('click', () => {
+          handleBoardTileClick(Number(cell.dataset.x), Number(cell.dataset.y));
+        });
+      });
+    }
 
     // Inspector
     const inspUnit = Engine.findUnit(b, state.inspectedUnitUid) || selectedUnit || b.player[0];
@@ -2379,7 +2413,11 @@
     logEl.innerHTML = b.logs.slice(-30).map((l) => `<div>${l}</div>`).join('');
     logEl.scrollTop = logEl.scrollHeight;
 
-    ArenaFX.ensureRunning(b.field ? b.field.fieldId : b.mapId);
+    if (!is3d) {
+      ArenaFX.ensureRunning(b.field ? b.field.fieldId : b.mapId);
+    } else {
+      ArenaFX.stop();
+    }
   }
 
   // ---------- Canvas SRPG Courtyard + Petal Storm VFX ----------
@@ -3399,10 +3437,17 @@
 
   function triggerBattleEffects(events = []) {
     const b = state.battle;
+    const is3d = !!(window.TurnRpgArena3D && window.TurnRpgArena3D.isReady());
     for (const ev of events) {
       if (ev.type === 'attack') Audio.attack();
       if (ev.type === 'skill') Audio.skill();
       if (ev.type === 'heal' || ev.type === 'heal_wave') Audio.heal();
+    }
+    if (is3d) {
+      window.TurnRpgArena3D.triggerEvents(events, b);
+      return;
+    }
+    for (const ev of events) {
 
       if (ev.type === 'attack' && ev.sourceUid && ev.targetUid && b) {
         const srcTok = document.querySelector(`.unit-token[data-uid="${ev.sourceUid}"]`);
@@ -3726,7 +3771,7 @@
       } else if (state.autoBattle) {
         scheduleAutoPlayerTurn();
       }
-    }, 550);
+    }, 680);
   }
 
   function scheduleAutoPlayerTurn() {
@@ -3742,7 +3787,7 @@
       }
       const plan = Engine.chooseBestPlan(b, 'player');
       if (plan) commitPlayerAction(plan.uid, plan.dest, plan.actionType, plan.targetUid, plan.extra);
-    }, 450);
+    }, 550);
   }
 
   $('btn-auto-battle').addEventListener('click', () => {
@@ -3931,6 +3976,10 @@
 
   function exitBattleToLobby() {
     ArenaFX.stop();
+    if (window.TurnRpgArena3D) {
+      window.TurnRpgArena3D.stopLoop();
+      window.TurnRpgArena3D.clearUnits();
+    }
     if (state.ws && state.wsPurpose === 'pvp') {
       try {
         state.ws.close();
