@@ -411,6 +411,7 @@ button {
 .lobby-unit-chip.rarity-rare { border-color: rgba(96, 165, 250, 0.4); }
 .lobby-unit-chip.rarity-hero { border-color: rgba(192, 132, 252, 0.45); }
 .lobby-unit-chip.rarity-legend { border-color: rgba(251, 191, 36, 0.55); }
+.lobby-unit-chip.rarity-boss_reward { border-color: rgba(251, 146, 60, 0.55); }
 .lobby-unit-chip.rarity-supreme { border-color: rgba(251, 113, 133, 0.6); }
 
 .chip-top {
@@ -875,6 +876,10 @@ button {
   border-color: rgba(251, 113, 133, 0.65);
   background: linear-gradient(180deg, #25131f 0%, #121723 100%);
 }
+.char-card.rarity-boss_reward {
+  border-color: rgba(251, 146, 60, 0.55);
+  background: linear-gradient(180deg, #241914 0%, #121723 100%);
+}
 
 .char-rarity-tag {
   font-size: 0.65rem;
@@ -1326,6 +1331,7 @@ button {
 
 .unit-token.rarity-hero { box-shadow: 0 3px 12px rgba(192, 132, 252, 0.4); }
 .unit-token.rarity-legend { box-shadow: 0 0 14px rgba(251, 191, 36, 0.45); }
+.unit-token.rarity-boss_reward { box-shadow: 0 0 14px rgba(251, 146, 60, 0.48); }
 .unit-token.rarity-supreme { box-shadow: 0 0 16px rgba(251, 113, 133, 0.58); }
 
 .unit-token.selected {

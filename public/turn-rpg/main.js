@@ -533,7 +533,7 @@
   function performGacha(poolName, cost) {
     if (state.save.tCurrency < cost) {
       openModal('T 부족', (body) => {
-        body.innerHTML = `<p class="list-sub" style="font-size:0.9rem;">보유 T가 부족합니다! (필요: ${cost} T / 보유: ${state.save.tCurrency} T)<br/>⚔️ FIGHT, 😈 BOSS, 📜 퀘스트를 통해 T를 모아보세요.</p>`;
+        body.innerHTML = `<p class="list-sub" style="font-size:0.9rem;">보유 T가 부족합니다! (필요: ${cost} T / 보유: ${state.save.tCurrency} T)<br/>⚔️ FIGHT, 😈 BOSS 토벌, 🗼 상급자 탑에서 T를 모아보세요.</p>`;
       });
       return;
     }
